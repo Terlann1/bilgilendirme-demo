@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bilgilendirme Servisi · Gelir İdaresi Başkanlığı</title>
+<meta name="claude:search" content="Gelir İdaresi Başkanlığı Bilgilendirme Servisi için tıklanabilir bir web uygulaması prototipi. SMS kanalında gönderim listeleri, sekmeler, sayfalama, işlem menüleri ve adım adım yeni gönderim oluşturma akışı çalışır. Sol menülü, mavi tonlu kurumsal bir yönetim paneli görünümündedir.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&family=Roboto+Flex:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html,body{margin:0;height:100%}
+body{font-family:Inter,system-ui,sans-serif;background:#EEF1F6;color:#121A2B;min-width:1200px}
+a{color:inherit}
+button{font:inherit;cursor:pointer}
+button:disabled{cursor:not-allowed}
+:focus-visible{outline:2px solid #4C6EF5;outline-offset:2px}
+
+.app{display:flex;min-height:100vh}
+.side{width:280px;flex-shrink:0;background:#fff;border-right:1px solid #E4E8EF;font-family:Poppins,sans-serif;position:sticky;top:0;height:100vh;overflow:auto}
+.brand{height:72px;padding:0 24px;border-bottom:1px solid #E4E8EF;display:flex;align-items:center;gap:12px;text-decoration:none}
+.brand-g{width:40px;height:40px;border-radius:8px;background:#3561B9;color:#fff;font:600 15px Inter,sans-serif;display:flex;align-items:center;justify-content:center}
+.brand b{display:block;font-size:16px;font-weight:600;color:#121A2B;line-height:20px}
+.brand small{display:block;font-size:13px;color:#5F6B7E;line-height:18px}
+.nav{padding:16px 20px;display:flex;flex-direction:column;gap:4px}
+.nav a{height:40px;padding:0 12px;border-radius:8px;display:flex;align-items:center;gap:12px;font-size:15px;font-weight:500;color:#2B3446;text-decoration:none;transition:background .15s}
+.nav a:hover{background:#F4F7FC}
+.nav a.on{background:#EBF2FF;color:#2752A9;font-weight:600}
+.nav a.on svg [stroke]{stroke:#2752A9}
+.nav .lbl{padding:14px 12px 6px;font:600 11px Inter,sans-serif;letter-spacing:.04em;color:#6A7383}
+.nav img{width:18px;height:18px}
+
+.col{flex:1;min-width:0;display:flex;flex-direction:column}
+.top{height:72px;padding:0 32px;background:#fff;border-bottom:1px solid #E4E8EF;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:20;font-family:Poppins,sans-serif}
+.search{width:400px;height:42px;padding:0 14px;border:1px solid #E6E8ED;border-radius:8px;background:#FBFBFB;display:flex;align-items:center;gap:10px}
+.search:focus-within{border-color:#4C6EF5;background:#fff}
+.search input{border:0;outline:0;background:transparent;flex:1;font:400 14px Poppins,sans-serif;color:#121A2B}
+.top-r{display:flex;align-items:center;gap:12px;position:relative}
+.split{height:42px;border-radius:8px;background:#2752A9;display:flex;align-items:center}
+.split button{border:0;background:transparent;color:#fff;height:42px;display:flex;align-items:center;justify-content:center}
+.split .m{padding:0 14px 0 16px;gap:8px;font:600 14px Inter,sans-serif}
+.split .d{width:38px}
+.split i{width:1px;height:18px;background:rgba(255,255,255,.45)}
+.split:hover{background:#153678}
+.circle{width:44px;height:44px;border-radius:50%;border:0;background:#EFEFEF;display:flex;align-items:center;justify-content:center;font:600 14px Inter,sans-serif;color:#121A2B;position:relative}
+.circle:hover{background:#E4E6EA}
+.dot{position:absolute;top:9px;right:10px;width:8px;height:8px;border-radius:50%;background:#D0011B;border:2px solid #EFEFEF}
+
+.pop{position:absolute;top:52px;right:0;background:#fff;border:1px solid #E4E8EF;border-radius:10px;box-shadow:0 12px 32px rgba(15,42,51,.14);z-index:40;overflow:hidden;font-family:Inter,sans-serif}
+.pop[hidden]{display:none}
+.menu button,.menu a{width:100%;height:38px;padding:0 14px;border:0;background:#fff;text-align:left;font:600 13px Inter,sans-serif;color:#121A2B;display:flex;align-items:center;gap:10px;text-decoration:none}
+.menu button+button,.menu a+a{border-top:1px solid #EBEBEE}
+.menu button:hover,.menu a:hover{background:#EBF2FF}
+.menu button:disabled{color:#8A94A6;background:#fff}
+
+main{flex:1;padding:24px 32px 40px;display:flex;flex-direction:column;gap:20px;max-width:1280px;width:100%}
+h1{margin:0;font-weight:700;color:#121A2B}
+.crumb{display:flex;align-items:center;gap:6px;font:500 13px Inter,sans-serif;color:#5F6B7E}
+.crumb a{color:#5F6B7E;text-decoration:none}.crumb a:hover{color:#2752A9}
+.crumb b{color:#2752A9;font-weight:600}
+.card{background:#fff;border-radius:12px;box-shadow:0 8px 24px rgba(17,20,24,.06)}
+.ghost{height:32px;padding:0 10px;border:1px solid #E3E9EE;border-radius:6px;background:#fff;font:600 13px Inter,sans-serif;color:#153678;text-decoration:none;display:inline-flex;align-items:center;gap:4px}
+.ghost:hover{background:#F4F7FC}
+.btn{height:32px;padding:0 14px;border:0;border-radius:6px;background:#3561B9;color:#fff;font:700 12px 'Roboto Flex',sans-serif;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn:hover{background:#2752A9}
+.btn:disabled{background:#B5B9C0}
+.btn.out{background:#fff;color:#3561B9;border:1px solid #3561B9}
+.btn.out:hover{background:#EBF2FF}
+.btn.lg{height:40px;padding:0 24px;font:600 14px Inter,sans-serif}
+.btn.gray{background:#EFEFEF;color:#4B5563}
+.btn.gray:hover{background:#E4E6EA}
+.btn.red{background:#D0011B}.btn.red:hover{background:#A80016}
+
+/* home */
+.hero{position:relative;height:196px;padding:32px 36px;border:1px dashed #4C6EF5;border-radius:16px;background:#E1EDFF;overflow:hidden}
+.hero>div{position:relative;z-index:1;width:560px;display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+.hero h2{margin:0;font-size:20px;line-height:28px;color:#1A2233}
+.hero p{margin:0;font-size:14px;line-height:22px;color:#545969}
+.hero img{position:absolute;right:0;top:0;width:304px;height:196px;object-fit:cover;object-position:right top}
+.chs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.ch{padding:20px;display:flex;flex-direction:column;gap:14px}
+.ch-h{display:flex;align-items:center;justify-content:space-between}
+.ch-h>div{display:flex;align-items:center;gap:10px}
+.ch-h h3{margin:0;font-size:18px;font-weight:600}
+.ch-n{font-size:28px;line-height:34px;font-weight:700}
+.ch-s{font-size:14px;color:#5F6B7E}
+.mini{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.mini div{height:42px;padding:0 12px;border:1px solid #EBEBEE;border-radius:8px;display:flex;align-items:center;justify-content:space-between;font-size:13px;color:#5F6B7E}
+.mini b{font-size:15px;color:#121A2B}
+
+/* tables */
+.t{width:100%;border-collapse:separate;border-spacing:0;border:1px solid #D9DEE7;border-radius:8px 8px 0 0;font-family:'Roboto Flex',sans-serif;font-size:13px;color:#3C3C3C}
+.t.r{border-radius:8px}
+.t th{background:#EBF2FF;color:#3561B9;font-weight:700;height:40px;padding:0 12px;border-bottom:1px solid #C3D7FD;text-align:center}
+.t th:first-child{border-top-left-radius:8px}.t th:last-child{border-top-right-radius:8px}
+.t td{height:52px;padding:0 12px;border-bottom:1px solid #EBEBEE;text-align:center}
+.t.l th,.t.l td{text-align:left}
+.t th+th,.t td+td{border-left:1px solid #EBEBEE}
+.t tbody tr:last-child td{border-bottom:0}
+.t tbody tr:hover td{background:#FAFCFF}
+.t tr.flash td{animation:flash 1.4s ease}
+@keyframes flash{0%{background:#DEEAFF}100%{background:transparent}}
+.t .err{color:#D0011B}
+.t .ok{color:#0C8A63}
+.t .acts{display:flex;justify-content:flex-end;gap:8px}
+.t .empty td{height:120px;color:#6A7383}
+.chl{display:inline-flex;align-items:center;gap:6px;font-weight:700;color:#153678}
+.chl img,.chl svg{width:16px;height:16px}
+.pager{height:46px;padding:0 12px;background:#EBF2FF;border:1px solid #D9DEE7;border-top:0;border-radius:0 0 8px 8px;display:flex;align-items:center;justify-content:space-between;font-family:'Roboto Flex',sans-serif;font-size:13px;color:#3C3C3C}
+.pager b{color:#2752A9}
+.pager label{display:flex;align-items:center;gap:8px}
+.pager select{height:26px;border:1px solid #D9DEE7;border-radius:4px;background:#fff;font:inherit;color:#121A2B}
+.pages{display:flex;align-items:center;gap:6px;margin-left:24px}
+.pages button{min-width:28px;height:28px;padding:0 4px;border-radius:14px;border:1px solid #D9DEE7;background:#fff;color:#153678;font:600 12px Inter,sans-serif;display:flex;align-items:center;justify-content:center}
+.pages button.on{background:#C3D7FD;border-color:#C3D7FD}
+.pages button:disabled{opacity:.45}
+.pages span{padding:0 2px;color:#5F6B7E}
+
+/* sms */
+.ph{display:flex;align-items:flex-end;justify-content:space-between}
+.ph-l{display:flex;flex-direction:column;gap:8px}
+.ttl{display:flex;align-items:center;gap:10px}
+.ttl span{width:36px;height:36px;border-radius:8px;background:#CAD9FB;display:flex;align-items:center;justify-content:center}
+.ttl h1{font-size:28px;line-height:36px}
+.soft{height:40px;padding:0 14px;border:1px solid #A3C2FF;border-radius:8px;background:#DEEAFF;color:#153678;font:600 14px Inter,sans-serif;text-decoration:none;display:flex;align-items:center;gap:8px}
+.soft:hover{background:#CFE0FF}
+.kpi{height:60px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.kpi>div{padding:0 16px;display:flex;align-items:center;gap:12px}
+.kpi>div+div{border-left:1px solid #EBEBEE}
+.kpi i{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center}
+.kpi span{flex:1;font-size:16px;color:#586170}
+.kpi b{font-size:20px}
+.tabs{height:56px;border-bottom:1px solid #E6E8ED;display:flex;gap:8px}
+.tabs button{padding:0 8px;margin-bottom:-1px;border:0;border-bottom:2px solid transparent;background:none;display:flex;align-items:center;gap:6px;font:600 14px Inter,sans-serif;color:#121A2B;white-space:nowrap}
+.tabs button:hover{color:#2752A9}
+.tabs button[aria-selected=true]{color:#2752A9;border-bottom-color:#2752A9}
+.tabs em{font-style:normal;padding:2px 7px;border-radius:999px;font-size:11px;background:#EFEFEF;color:#373737}
+.tabs button[aria-selected=true] em{background:#DEEAFF;color:#153678}
+.panel{padding:12px 30px 30px;display:flex;flex-direction:column;gap:20px}
+.dd{position:relative;display:inline-block}
+.dd .pop{top:38px;width:186px}
+
+/* wizard */
+.steps{height:72px;padding:0 20px;margin:0;list-style:none;display:flex;align-items:center;gap:14px;font-family:Poppins,sans-serif}
+.steps li{display:flex;align-items:center;gap:10px;flex-shrink:0}
+.steps li.ln{flex:1;min-width:40px;height:3px;border-radius:2px;background:#E3E9EE}
+.steps li.ln.on{background:#2752A9}
+.sc{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:600 13px Inter,sans-serif;background:#fff;color:#121A2B;border:2px solid #D5DEE4}
+.sc.on{background:#2752A9;color:#fff;border:0;box-shadow:0 0 0 4px #DBE7FF}
+.st{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.st b{font-size:14px;font-weight:600;line-height:18px;color:#0F2A33}
+.st small{padding:2px 8px;border-radius:6px;font-size:11px;font-weight:500;line-height:16px;color:#0F2A33;background:#EEF3F5}
+.st small.on{background:#DEEAFF}
+.sec h2{margin:0;padding:20px 24px;border-bottom:1px solid #E3E9EE;font:700 20px Inter,sans-serif;color:#153678;display:flex;align-items:center;justify-content:space-between}
+.sec h2.sm{font-size:18px}
+.sec .b{padding:20px 24px 24px;display:flex;flex-direction:column;gap:16px;font-family:Poppins,sans-serif}
+.radios{display:flex;gap:24px}
+.radios label{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:#0F2A33;cursor:pointer}
+.radios input{accent-color:#2752A9;width:18px;height:18px;margin:0}
+.fld{display:flex;flex-direction:column;gap:8px;font-size:14px;font-weight:600;color:#0F2A33;font-family:Poppins,sans-serif}
+.inp{height:42px;padding:0 12px;border:1px solid #DADADA;border-radius:6px;background:#fff;font:500 14px Poppins,sans-serif;color:#0F2A33;width:100%}
+select.inp{appearance:none;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none'%3E%3Cpath d='M4 6l4 4 4-4' stroke='%230F2A33' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 14px center;padding-right:40px}
+.inp:disabled,.inp[readonly]{background-color:#E6E8ED;color:#5B5E63}
+textarea.inp{height:120px;padding:12px;resize:vertical;font-weight:400}
+.inp:focus{outline:0;border-color:#4C6EF5;box-shadow:0 0 0 3px #DBE7FF}
+.inp.bad{border-color:#D0011B;box-shadow:0 0 0 3px #FBE3E6}
+.msg{margin:-6px 0 0;font:500 12px Inter,sans-serif;color:#D0011B}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 14px}
+.p{width:100%;border-collapse:separate;border-spacing:0;border:1px solid #E3E9EE;border-radius:8px;font-family:'Roboto Flex',sans-serif;font-size:13px;color:#3C3C3C;overflow:hidden}
+.p th{background:#EBF2FF;color:#3561B9;font-weight:700;height:38px;padding:0 10px;border-bottom:1px solid #C3D7FD}
+.p td{height:38px;padding:0 10px;border-bottom:1px solid #EBEBEE;text-align:center}
+.p th+th,.p td+td{border-left:1px solid #EBEBEE}
+.p tbody tr:last-child td{border-bottom:0}
+.p input{width:16px;height:16px;margin:0;accent-color:#2752A9}
+.info{padding:16px 20px;border-radius:10px;background:#D6E4FF;display:flex;gap:12px;font:400 13px/20px Inter,sans-serif}
+.info p{margin:0}
+.foot{position:sticky;bottom:0;height:64px;padding:0 32px;background:#fff;box-shadow:0 -4px 12px rgba(15,23,41,.05);display:flex;align-items:center;justify-content:flex-end;gap:10px;z-index:10}
+.fade{animation:fade .2s ease}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+/* modal + toast */
+.ov{position:fixed;inset:0;background:rgba(18,26,43,.45);display:flex;align-items:center;justify-content:center;z-index:100;animation:fade .15s}
+.ov[hidden]{display:none}
+.mdl{width:480px;background:#fff;border-radius:14px;box-shadow:0 24px 60px rgba(0,0,0,.25);overflow:hidden}
+.mdl h3{margin:0;padding:20px 24px;border-bottom:1px solid #E3E9EE;font-size:18px;color:#153678}
+.mdl .mb{padding:20px 24px;display:flex;flex-direction:column;gap:14px;font-size:14px;color:#3C3C3C;line-height:1.5}
+.mdl .mf{padding:16px 24px;border-top:1px solid #E3E9EE;display:flex;justify-content:flex-end;gap:10px}
+.dl{display:grid;grid-template-columns:150px 1fr;gap:10px 16px;margin:0}
+.dl dt{color:#6A7383}.dl dd{margin:0;font-weight:600;color:#121A2B}
+.toasts{position:fixed;right:24px;bottom:24px;display:flex;flex-direction:column;gap:10px;z-index:200}
+.toast{min-width:300px;max-width:420px;padding:14px 16px;border-radius:10px;background:#121A2B;color:#fff;font:500 14px Inter,sans-serif;box-shadow:0 12px 32px rgba(0,0,0,.2);display:flex;gap:10px;align-items:center;animation:fade .2s}
+.toast.ok::before{content:"";width:8px;height:8px;border-radius:50%;background:#3DD598;flex-shrink:0}
+.toast.warn::before{content:"";width:8px;height:8px;border-radius:50%;background:#FFB648;flex-shrink:0}
+.notif{width:340px}
+.notif h4{margin:0;padding:14px 16px;border-bottom:1px solid #EBEBEE;font-size:14px}
+.notif div{padding:12px 16px;font-size:13px;line-height:1.45;color:#3C3C3C}
+.notif div+div{border-top:1px solid #EBEBEE}
+.notif small{display:block;color:#6A7383;margin-top:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <a class="brand" href="#anasayfa"><span class="brand-g" aria-hidden="true">G</span><span><b>Bilgilendirme Servisi</b><small>Gelir İdaresi Başkanlığı</small></span></a>
+    <nav class="nav" aria-label="Ana menü">
+      <a href="#anasayfa" data-nav="home"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M2.25 6.75L9 1.5l6.75 5.25V15a1.5 1.5 0 0 1-1.5 1.5H3.75a1.5 1.5 0 0 1-1.5-1.5V6.75Z" stroke="#5F6B7E" stroke-width="1.8" stroke-linejoin="round"/><path d="M6.75 16.5V9h4.5v7.5" stroke="#5F6B7E" stroke-width="1.8" stroke-linejoin="round"/></svg>Anasayfa</a>
+      <a href="#sablonlar" data-nav="sablonlar"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><rect x="2.25" y="2.25" width="13.5" height="5.25" rx=".75" stroke="#5F6B7E" stroke-width="1.8"/><rect x="2.25" y="10.5" width="6.75" height="5.25" rx=".75" stroke="#5F6B7E" stroke-width="1.8"/><rect x="12" y="10.5" width="3.75" height="5.25" rx=".75" stroke="#5F6B7E" stroke-width="1.8"/></svg>Şablonlar</a>
+      <a href="#raporlar" data-nav="raporlar"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M2.25 2.25v13.5h13.5M13.5 12.75v-6M9.75 12.75v-9M6 12.75V10.5" stroke="#5F6B7E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Raporlar</a>
+      <div class="lbl">KANALLAR</div>
+      <a href="#sms" data-nav="sms"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><rect x="3.75" y="1.5" width="10.5" height="15" rx="1.5" stroke="#5F6B7E" stroke-width="1.8"/><path d="M9 13.5h.01" stroke="#5F6B7E" stroke-width="1.8" stroke-linecap="round"/></svg>SMS</a>
+      <a href="#edevlet" data-nav="edevlet"><img src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzYiIGhlaWdodD0iMzYiIHZpZXdCb3g9IjUgNyAyNiAyMiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cGF0aCBkPSJNMjUuMzc3NyA4LjVDMjcuNjE4IDguNjMxNjUgMjkuNDE2NyA5LjMxNjIyIDI5Ljg5MDMgMTEuMjc3QzMwLjE3NDQgMTIuMzg3NSAyOS44NTk5IDEzLjUzMDggMjkuNDggMTQuMzQ3QzI5LjEwODYgMTUuMTYwMSAyOC42MzEgMTUuOTE4MiAyOC4wNiAxNi42MDA5QzI2Ljk1NTUgMTcuOTQwNiAyNS42NjE4IDE5LjAxOTIgMjQuMTc4MyAxOS45OTk5QzIyLjY5MTEgMjEuMDA0MiAyMS4xMDQ2IDIxLjg0NzEgMTkuNDQ0OSAyMi41MTQ4QzE4LjYyMzYgMjIuODQxOSAxNy43MDg5IDIzLjE2NzggMTYuNjk4OCAyMy4zOTdDMTUuNzUyNCAyMy42MjQxIDE0LjU1MyAyMy43ODc5IDEzLjUxMTUgMjMuNTI2OEMxMi41MzMgMjMuMjk4NSAxMS43NzU1IDIyLjc3NSAxMS42MTc3IDIxLjc2MTJDMTEuNDU5OCAyMC42NTA3IDExLjk5NjcgMTkuNzM2NiAxMi40Njk0IDE5LjAxNzlDMTMuNDQ3NiAxNy41NDc4IDE0LjgwNDYgMTYuNDY5MiAxNi4zNTA4IDE1LjYxOThDMTcuODk3MiAxNC43Mzc2IDE5LjY2NjQgMTQuMDE5IDIyLjAzMTQgMTQuMTE3OEMyMC4xMDY1IDE0LjM0NTggMTguODEyNSAxNC45MzQgMTcuNTE4MiAxNS43ODM0QzE2LjQxNDMgMTYuNTM2MSAxNS4wODkzIDE3LjY0NTcgMTQuNjc5IDE5LjE4MTVDMTQuMzk1MiAyMC4yMjcyIDE0Ljg2ODIgMjAuOTQ3MSAxNS41NjI2IDIxLjI3M0MxNi4yNTcxIDIxLjU5ODggMTcuMzYxNiAyMS42MzE3IDE4LjI0NTIgMjEuNTM0MUMyMC4wNzU4IDIxLjM3MDYgMjEuNTkxMiAyMC42ODQ3IDIyLjg1MjcgMTkuOTY2MUMyNC43Nzc2IDE4Ljg1NTYgMjYuNDgyMiAxNy4zODU1IDI3LjY0OTcgMTUuMzkyOEMyOC4wMjg0IDE0LjczODkgMjguMzc1NSAxMy45ODgzIDI4LjU2NDcgMTMuMTcwOUMyOS4wMDY2IDEwLjk1MDIgMjcuOTY1MSA5Ljc0MDkgMjYuNDE4OSA5LjI1MTQ4QzI0Ljg3MjggOC43NjIwNiAyMi42MDAyIDkuMDIyMjYgMjEuMDIyNCA5LjQ0Njk0QzE3LjgzNDkgMTAuMzI5MSAxNS4yNzg1IDExLjkzIDEzLjAwNjMgMTMuODI0OEMxMS45MDE4IDE0LjczODkgMTAuODkyMiAxNS44MTgxIDkuOTQ0OTYgMTYuOTk1MkM5LjAzMDI4IDE4LjE3MDQgOC4yMTExMSAxOS40NzczIDcuNjcyNzEgMjAuOTQ3NEM3LjQyMDU0IDIxLjc2NCA3LjE5OTQgMjIuNjc5IDcuMzI1NjMgMjMuNjU4OEM3LjY0MTM4IDI2LjI3MjUgMTAuMjkyIDI3LjA1NTkgMTMuMjkwNCAyNi44OTIzQzE3LjA3NzUgMjYuNjY0MSAxOS45NDkzIDI1LjMyNDMgMjIuNTY4IDIzLjgyMjNDMjAuMjAxNCAyNS4zMjQzIDE3LjMyOSAyNi43NjE2IDEzLjk4NDIgMjcuMjg1MUMxMC4yMjkxIDI3LjkzNjUgNi4yNTI3OCAyNy4yMTczIDYgMjMuNTkzMVYyMi45Mzg2QzYuMjUyNzggMjAuNDg4NCA3LjM4ODYgMTguNjkyNCA4LjUyNDczIDE3LjE4OTFDOS43NTU0NSAxNS41NTYzIDExLjExMjQgMTQuMjgyMyAxMi42NTg5IDEzLjEwNjFDMTQuMTczNyAxMS44OTgxIDE1LjkwOTQgMTAuODg0MiAxNy44MDI2IDEwLjA2OEMxOS42OTU5IDkuMjUxNzkgMjEuODc0MSA4LjYzMTY1IDI0LjMzNjIgOC41SDI1LjM3NzdaTTI2LjM1NTQgMTMuMDQwNUMyNi4xNjYyIDEzLjQ5OCAyNS44ODIxIDEzLjk4ODMgMjUuNjYxMiAxNC40Nzc4QzI2LjI2MTEgMTQuNTQzNCAyNi45MjM2IDE0LjU0MzQgMjcuNTU0OCAxNC42MDgyQzI2Ljc5NzcgMTQuOTAyNCAyNi4wMDg5IDE1LjE2MzYgMjUuMjE5NiAxNS40MjU2QzI0Ljk2NzQgMTUuOTQ3OSAyNC42ODMzIDE2LjQ3MDUgMjQuNDMwNSAxNi45OTM2QzI0LjE3OCAxNi42NjY4IDIzLjk4ODggMTYuMjc1IDIzLjczNiAxNS45NDc5TDIxLjQ2MzggMTYuNzMyNUMyMi4wOTUgMTYuMjc1IDIyLjcyNjUgMTUuNzg0NiAyMy4zNTc2IDE1LjMyNzFDMjMuMTY4NCAxNS4wMDEzIDIyLjk0NzMgMTQuNjc0MSAyMi43NTgxIDE0LjM0N0MyMy4xOTk4IDE0LjM4MDIgMjMuNjQxOCAxNC40MTMgMjQuMDgzNyAxNC40MTNDMjQuMjQxMyAxNC40MTMgMjQuMzk5MiAxNC40Nzc4IDI0LjUyNTQgMTQuNDQ1OUMyNC42NTE2IDE0LjQxMzkgMjQuODcyNSAxNC4yMTY2IDI0Ljk5ODcgMTQuMTE5MUMyNS40NDA3IDEzLjc1OTEgMjUuOTE0IDEzLjM2NzMgMjYuMzU1NCAxMy4wNDA1WiIgZmlsbD0iI0QwMDExQiIvPjwvc3ZnPg==" alt="">e-Devlet</a>
+      <a href="#dvd" data-nav="dvd"><img src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzYiIGhlaWdodD0iMzYiIHZpZXdCb3g9IjYgNSAyNCAyNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CjxwYXRoIGQ9Ik0wIDEwQzAgNC40NzcxNSA0LjQ3NzE1IDAgMTAgMEgyNkMzMS41MjI4IDAgMzYgNC40NzcxNSAzNiAxMFYyNkMzNiAzMS41MjI4IDMxLjUyMjggMzYgMjYgMzZIMTBDNC40NzcxNSAzNiAwIDMxLjUyMjggMCAyNlYxMFoiIGZpbGw9Im5vbmUiLz4KPHBhdGggZD0iTTcuODc2MTEgMTUuNTk3NEwxNC41NTI3IDI4LjIyOTVDMTQuODM0MyAyOC43NjI1IDE1LjI2MjUgMjkuMjA5OCAxNS43OTAyIDI5LjUyMjJDMTYuMzE3OSAyOS44MzQ2IDE2LjkyNDQgMzAgMTcuNTQzIDMwSDIxLjYwMThMMTMuMjYyOSAxNC4yMjA1IiBmaWxsPSJ1cmwoI3BhaW50MF9saW5lYXJfMjA2MF80OTY1KSIvPgo8cGF0aCBkPSJNNyAxNC4zMDQ1TDE0LjU0ODEgMjguMjI5NUMxNC44Mjk5IDI4Ljc2MjUgMTUuMjU4NCAyOS4yMDk4IDE1Ljc4NjQgMjkuNTIyMkMxNi4zMTQ1IDI5LjgzNDYgMTYuOTIxNCAzMCAxNy41NDA0IDMwSDIxLjYwMThMMTMuMjU3NSAxNC4yMjA1IiBmaWxsPSJ1cmwoI3BhaW50MV9saW5lYXJfMjA2MF80OTY1KSIvPgo8dXNlIHhsaW5rOmhyZWY9IiNzdHJva2UwXzIwNjBfNDk2NSIgZmlsbD0idXJsKCNwYWludDJfbGluZWFyXzIwNjBfNDk2NSkiLz4KPHVzZSB4bGluazpocmVmPSIjc3Ryb2tlMF8yMDYwXzQ5NjUiIGZpbGw9InVybCgjcGFpbnQzX2xpbmVhcl8yMDYwXzQ5NjUpIi8+Cjx1c2UgeGxpbms6aHJlZj0iI3N0cm9rZTFfMjA2MF80OTY1IiBmaWxsPSJ1cmwoI3BhaW50NF9saW5lYXJfMjA2MF80OTY1KSIvPgo8dXNlIHhsaW5rOmhyZWY9IiNzdHJva2UxXzIwNjBfNDk2NSIgZmlsbD0idXJsKCNwYWludDVfbGluZWFyXzIwNjBfNDk2NSkiLz4KPHBhdGggZD0iTTI4LjY0ODUgMjAuMzQ2NkMyOC44NzQ4IDIwLjc3NiAyOC45OTUxIDIxLjI1MDggMjguOTk5OCAyMS43MzMyQzI5LjAwNDYgMjIuMjE1NyAyOC44OTM2IDIyLjY5MjYgMjguNjc1OCAyMy4xMjYxTDI1Ljc0MSAyOC45NTNDMjUuNTgzMSAyOS4yNjY5IDI1LjMzNzcgMjkuNTMxNSAyNS4wMzI4IDI5LjcxNjZDMjQuNzI3OSAyOS45MDE3IDI0LjM3NTcgMjkuOTk5OSAyNC4wMTYyIDMwSDIxLjY5OTFMMjUuMjkyNiAyMi44NkMyNi4zODY2IDIwLjY4NjMgMjYuODk2NSAxOC44MTk5IDI2Ljc2NzUgMTYuNzcxN0wyOC42NDg1IDIwLjM0NjZaIiBmaWxsPSJ1cmwoI3BhaW50Nl9saW5lYXJfMjA2MF80OTY1KSIvPgo8ZGVmcz4KPGxpbmVhckdyYWRpZW50IGlkPSJwYWludDBfbGluZWFyXzIwNjBfNDk2NSIgeDE9IjciIHkxPSIxOC4wMDA1IiB4Mj0iMjguOTk1NiIgeTI9IjE4LjAwMDUiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KPHN0b3Agc3RvcC1jb2xvcj0iIzNEMDA1NiIvPgo8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNGRjBCQTIiLz4KPC9saW5lYXJHcmFkaWVudD4KPGxpbmVhckdyYWRpZW50IGlkPSJwYWludDFfbGluZWFyXzIwNjBfNDk2NSIgeDE9IjE1LjI3MzgiIHkxPSIxMy44NTkyIiB4Mj0iMjUuNDUxNSIgeTI9IjI4LjE4NjgiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KPHN0b3Agc3RvcC1jb2xvcj0iIzA5NkM5RCIvPgo8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiM0Q0Q2QkIiLz4KPC9saW5lYXJHcmFkaWVudD4KPGxpbmVhckdyYWRpZW50IGlkPSJwYWludDJfbGluZWFyXzIwNjBfNDk2NSIgeDE9IjciIHkxPSIxOCIgeDI9IjI5LjAwMDMiIHkyPSIxOCIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgo8c3RvcCBzdG9wLWNvbG9yPSIjOEEwQkZGIi8+CjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzJBMDA1NiIvPgo8L2xpbmVhckdyYWRpZW50Pgo8bGluZWFyR3JhZGllbnQgaWQ9InBhaW50M19saW5lYXJfMjA2MF80OTY1IiB4MT0iMy42NjQxNiIgeTE9IjE0LjExNTQiIHgyPSIxNi44OTg4IiB5Mj0iMjYuOTI5NiIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgo8c3RvcCBzdG9wLWNvbG9yPSIjMDk2QzlEIi8+CjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzRDRDZCQiIvPgo8L2xpbmVhckdyYWRpZW50Pgo8bGluZWFyR3JhZGllbnQgaWQ9InBhaW50NF9saW5lYXJfMjA2MF80OTY1IiB4MT0iMTcuOTk1NyIgeTE9IjMwIiB4Mj0iMTcuOTk1NyIgeTI9IjYiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KPHN0b3Agc3RvcC1jb2xvcj0iI0E1NTNGRiIvPgo8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNBRTM4RkYiLz4KPC9saW5lYXJHcmFkaWVudD4KPGxpbmVhckdyYWRpZW50IGlkPSJwYWludDVfbGluZWFyXzIwNjBfNDk2NSIgeDE9IjE1LjY2MDciIHkxPSIxOC44MzI0IiB4Mj0iMzEuMzM4NyIgeTI9IjI5LjY0NDIiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KPHN0b3Agc3RvcC1jb2xvcj0iIzA5NkM5RCIvPgo8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiM0Q0Q2QkIiLz4KPC9saW5lYXJHcmFkaWVudD4KPGxpbmVhckdyYWRpZW50IGlkPSJwYWludDZfbGluZWFyXzIwNjBfNDk2NSIgeDE9Ii03LjYzNTE3IiB5MT0iMTEuNTg2OCIgeDI9IjE5LjcxMjEiIHkyPSIzNC41Njk0IiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CjxzdG9wIHN0b3AtY29sb3I9IiMzRUMxQjUiLz4KPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjM0ZDMkI1Ii8+CjwvbGluZWFyR3JhZGllbnQ+CjxwYXRoIGlkPSJzdHJva2UwXzIwNjBfNDk2NSIgZD0iTTE5LjAyMTUgNkMxOS42Mzc0IDUuOTk5NjUgMjAuMjQxMyA2LjE2NDMzIDIwLjc2NjkgNi40NzU4NkMyMS4yOTI1IDYuNzg3MzggMjEuNzE5MiA3LjIzMzY2IDIyLjAwMDEgNy43NjU1NEwyOC42NTAzIDIwLjM4NkMyOC44NzU4IDIwLjgxMzkgMjguOTk1NSAyMS4yODY4IDI4Ljk5OTkgMjEuNzY3NEMyOS4wMDQyIDIyLjI0NzkgMjguODkzMSAyMi43MjI5IDI4LjY3NTQgMjMuMTU0NUwyNS43NDggMjguOTU3M0MyNS41OTA0IDI5LjI3MDIgMjUuMzQ1NCAyOS41MzM4IDI1LjA0MSAyOS43MTgxQzI0LjczNjYgMjkuOTAyNSAyNC4zODUgMzAuMDAwMSAyNC4wMjYyIDMwSDE5LjEzNTNMMjMuMjg4MiAyMS43NjVMMTQuOTgyMyA2SDE5LjAyMTVaIi8+CjxwYXRoIGlkPSJzdHJva2UxXzIwNjBfNDk2NSIgZD0iTTI4LjY0NzggMjAuMzk3N0MyOC44NzQ5IDIwLjgyNSAyOC45OTU1IDIxLjI5NzQgMjguOTk5OSAyMS43Nzc0QzI5LjAwNDMgMjIuMjU3NCAyOC44OTI0IDIyLjczMTggMjguNjczMiAyMy4xNjI5TDI1LjcyNDkgMjguOTU4NkMyNS41NjY2IDI5LjI3MDMgMjUuMzIwOCAyOS41MzMgMjUuMDE1MyAyOS43MTdDMjQuNzA5OCAyOS45MDExIDI0LjM1NjggMjkuOTk5MSAyMy45OTY0IDMwSDE5LjA3MDhMMjMuMjUzMiAyMS43NzVDMjUuNTQ2NiAxNy4yNTk2IDI1LjI4NjEgMTQuMDcyMSAyMS45NTA1IDcuNzk1M0wyOC42NDc4IDIwLjM5NzdaIi8+CjwvZGVmcz4KPC9zdmc+Cg==" alt="">Dijital Vergi Dairesi</a>
+      <div class="lbl">DESTEK</div>
+      <a href="#kilavuz" data-nav="kilavuz"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M1.5 2.25H6a3 3 0 0 1 3 3v10.5a2.25 2.25 0 0 0-2.25-2.25H1.5V2.25ZM16.5 2.25H12a3 3 0 0 0-3 3v10.5a2.25 2.25 0 0 1 2.25-2.25h5.25V2.25Z" stroke="#5F6B7E" stroke-width="1.8" stroke-linejoin="round"/></svg>Kılavuzlar ve yardım</a>
+      <a href="#excel" data-nav="excel"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M11.25 1.5H4.5A1.5 1.5 0 0 0 3 3v12a1.5 1.5 0 0 0 1.5 1.5h9A1.5 1.5 0 0 0 15 15V5.25L11.25 1.5Z" stroke="#5F6B7E" stroke-width="1.8" stroke-linejoin="round"/><path d="M10.5 1.5v3A1.5 1.5 0 0 0 12 6h3M6 9.75h1.5M10.5 9.75H12M6 12.75h1.5M10.5 12.75H12" stroke="#5F6B7E" stroke-width="1.8" stroke-linecap="round"/></svg>Örnek Excel dosyaları</a>
+      <a href="#destek" data-nav="destek"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M2.25 14.25V9a6.75 6.75 0 0 1 13.5 0v5.25a1.5 1.5 0 0 1-1.5 1.5H13.5a1.5 1.5 0 0 1-1.5-1.5V12a1.5 1.5 0 0 1 1.5-1.5h2.25M2.25 10.5H4.5A1.5 1.5 0 0 1 6 12v2.25a1.5 1.5 0 0 1-1.5 1.5h-.75a1.5 1.5 0 0 1-1.5-1.5" stroke="#5F6B7E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Destek talepleri</a>
+    </nav>
+  </aside>
+
+  <div class="col">
+    <header class="top">
+      <label class="search"><svg width="17" height="17" viewBox="0 0 17 17" fill="none" aria-hidden="true"><circle cx="7.34" cy="7.34" r="5.34" stroke="#8A94A6" stroke-width="1.8"/><path d="M14 14l-2.87-2.87" stroke="#8A94A6" stroke-width="1.8" stroke-linecap="round"/></svg><input id="q" type="search" placeholder="Gönderim, şablon veya ID ara" aria-label="Ara" autocomplete="off"></label>
+      <div class="top-r">
+        <div class="split">
+          <button class="m" type="button" data-go="#yeni-1"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M7 1.5v11M1.5 7h11" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>Yeni gönderim</button>
+          <i></i>
+          <button class="d" type="button" aria-label="Kanal seç" aria-haspopup="menu" data-pop="newMenu"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M3.5 5.25L7 8.75l3.5-3.5" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        </div>
+        <div id="newMenu" class="pop menu" role="menu" hidden style="width:220px">
+          <a href="#yeni-1" role="menuitem">SMS gönderimi</a>
+          <a href="#edevlet" role="menuitem">e-Devlet bildirimi</a>
+          <a href="#dvd" role="menuitem">Dijital Vergi Dairesi bildirimi</a>
+        </div>
+        <button class="circle" type="button" aria-label="Bildirimler" data-pop="notif"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4.75 6.34a4.75 4.75 0 0 1 9.5 0c0 5.55 2.39 7.13 2.39 7.13H2.38s2.37-1.58 2.37-7.13ZM8.16 16.64a1.55 1.55 0 0 0 2.7 0" stroke="#373737" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="dot" id="dot"></span></button>
+        <div id="notif" class="pop notif" hidden>
+          <h4>Bildirimler</h4>
+          <div>202102250 numaralı SMS gönderimi 2. onaya sunuldu.<small>5 dk önce</small></div>
+          <div>e-Devlet kanalında 5 alıcılı gönderim onay öncesi işlemde.<small>1 saat önce</small></div>
+          <div>Dijital Vergi Dairesi gönderimi teste hazır.<small>Dün, 13:36</small></div>
+        </div>
+        <button class="circle" type="button" aria-label="Hesap" data-pop="acct">AD</button>
+        <div id="acct" class="pop menu" role="menu" hidden style="width:200px">
+          <button type="button" role="menuitem" data-toast="Profil sayfası bu demoda yer almıyor.">Profilim</button>
+          <button type="button" role="menuitem" data-toast="Oturum kapatma bu demoda devre dışı.">Çıkış yap</button>
+        </div>
+      </div>
+    </header>
+    <main id="view"></main>
+    <div id="foot"></div>
+  </div>
+</div>
+
+<div class="ov" id="ov" hidden><div class="mdl" role="dialog" aria-modal="true" aria-labelledby="mt"><h3 id="mt"></h3><div class="mb" id="mbody"></div><div class="mf" id="mfoot"></div></div></div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script>
+(function(){
+const IMG={hero:'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzY3IiBoZWlnaHQ9IjIzNyIgdmlld0JveD0iMCAwIDM2NyAyMzciIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxwYXRoIGQ9Ik00MzAuNTI0IDE5NC4yODFDMzgxLjE2NiAyNDQuNTQ1IDM4NC4zMjkgMzQzLjY0OCAyNzYuMDk4IDMxNy4xODlDMjM2LjgwNCAzMDcuNTg0IDIxOS4wMzggMjc3Ljk1MSAxNzQuNjczIDI4Mi4xNDlDOTYuMTY0MSAyODkuNTc3IDYxLjg2ODEgMjY4Ljg1NCA0Ny41NDY5IDIyOC43ODZDNDMuMjQ2MyAyMTYuNzU0IDUxLjAyNDcgMTcwLjUyNCAzNi4zOTA4IDE0OS41NzVDNC42OTEzOCAxMDQuMTk2IDEwLjc2ODEgNjEuNDc1IDQxLjQ5MzEgMjEuMjE5M0M1Ny42NDc1IDAuMDUzODcxMiA4NS43MzYyIC02LjE3MTA2IDEwNS45MDkgLTE2LjEyNkMxMjkuNTM3IC0yNy43ODU4IDE0My4xMTQgLTQzLjUwODMgMTU5LjE3NiAtNTkuMTIzOUMyMzAuNzE3IC0xMjguNjc0IDMxMC40NTQgLTExNS45MyAzNjAuMjQ1IC04NS42MjA1QzQwMi4yNTYgLTYwLjA0NzUgNDE1LjIwNyAtMTMuMjE3NSA0MTYuOTI4IDE5LjEwMDhDNDIwLjQzOSA4NS4wMDYyIDUwNi44MjkgMTE2LjU3OCA0MzAuNTI0IDE5NC4yODFaTTQzOC45MDQgMjM4Ljg3OEM0NDEuOTY3IDIzMi4xOTMgNDM5LjAzIDIyNC4yOSA0MzIuMzQ1IDIyMS4yMjdDNDI1LjY2IDIxOC4xNjQgNDE3Ljc1NyAyMjEuMSA0MTQuNjk0IDIyNy43ODVDNDExLjYzMSAyMzQuNDcgNDE0LjU2NyAyNDIuMzczIDQyMS4yNTIgMjQ1LjQzNkM0MjcuOTM4IDI0OC41IDQzNS44NDEgMjQ1LjU2MyA0MzguOTA0IDIzOC44NzhaTTIxNy40NDEgMzE1Ljg0NEMyMTIuODU3IDMwMy41MDggMTk5LjE0MSAyOTcuMjI0IDE4Ni44MDUgMzAxLjgwN0MxNzQuNDcgMzA2LjM5MSAxNjguMTg1IDMyMC4xMDcgMTcyLjc2OSAzMzIuNDQyQzE3Ny4zNTIgMzQ0Ljc3OCAxOTEuMDY4IDM1MS4wNjMgMjAzLjQwNCAzNDYuNDc5QzIxNS43NCAzNDEuODk2IDIyMi4wMjQgMzI4LjE4IDIxNy40NDEgMzE1Ljg0NFpNNzEuNjc3OSAtNjcuMzc5NEM3My40ODQyIC02Mi4zNjEgNzkuMDE3MiAtNTkuNzU2OCA4NC4wMzYgLTYxLjU2MzFDODkuMDU0NSAtNjMuMzY5NyA5MS42NTg1IC02OC45MDI4IDg5Ljg1MjQgLTczLjkyMTNDODguMDQ1NyAtNzguOTM5OSA4Mi41MTI4IC04MS41NDQgNzcuNDk0MiAtNzkuNzM3NkM3Mi40NzUyIC03Ny45MzEgNjkuODcxMiAtNzIuMzk4MSA3MS42Nzc5IC02Ny4zNzk0Wk00MzYuNTAzIDE1LjYzODdDNDMxLjgyNyAyMi42OTgyIDQzMy43NTkgMzIuMjEyNiA0NDAuODE5IDM2Ljg4ODdDNDQ3Ljg3OSA0MS41NjQ4IDQ1Ny4zOTMgMzkuNjMyNCA0NjIuMDY5IDMyLjU3MjNDNDY2Ljc0NSAyNS41MTI4IDQ2NC44MTMgMTUuOTk4NSA0NTcuNzUzIDExLjMyMjJDNDUwLjY5MyA2LjY0NjU0IDQ0MS4xNzkgOC41Nzg5MSA0MzYuNTAzIDE1LjYzODdaTTk3Ljg0MDkgLTU5LjQyNTlDOTQuODY4MSAtNDkuNjQzMSAxMDAuMzg5IC0zOS4zMDE3IDExMC4xNzMgLTM2LjMyOUMxMTkuOTU2IC0zMy4zNTY0IDEzMC4yOTcgLTM4Ljg3NzMgMTMzLjI3IC00OC42NjA3QzEzNi4yNDIgLTU4LjQ0MzYgMTMwLjcyMSAtNjguNzg0NSAxMjAuOTM4IC03MS43NTc1QzExMS4xNTUgLTc0LjczMDEgMTAwLjgxNCAtNjkuMjA5MSA5Ny44NDA5IC01OS40MjU5Wk00MzEuMzk1IC0xMS40MjY2QzQyOC45NDYgLTcuNzI3NTcgNDI5Ljk1OCAtMi43NDMgNDMzLjY1NyAtMC4yOTMwNjhDNDM3LjM1NiAyLjE1Njg3IDQ0Mi4zNDEgMS4xNDQ0IDQ0NC43OSAtMi41NTQzOEM0NDcuMjQxIC02LjI1MzE3IDQ0Ni4yMjggLTExLjIzOCA0NDIuNTI5IC0xMy42ODgyQzQzOC44MyAtMTYuMTM3OSA0MzMuODQ1IC0xNS4xMjU2IDQzMS4zOTUgLTExLjQyNjZaTTEzLjgyMDMgMjE5Ljg3M0MxMi42OTYgMjIzLjU3MiAxNC43ODQgMjI3LjQ4MiAxOC40ODMzIDIyOC42MDZDMjIuMTgyNCAyMjkuNzMgMjYuMDkyNiAyMjcuNjQzIDI3LjIxNjcgMjIzLjk0M0MyOC4zNDEgMjIwLjI0NCAyNi4yNTMzIDIxNi4zMzQgMjIuNTUzNyAyMTUuMjFDMTguODU0NiAyMTQuMDg1IDE0Ljk0NDIgMjE2LjE3MyAxMy44MjAzIDIxOS44NzNaTTMzLjg3MzYgMTkzLjUyOUMzNy45NTQ4IDE4NC42MjIgMzQuMDQyNiAxNzQuMDkzIDI1LjEzNDkgMTcwLjAxMUMxNi4yMjc2IDE2NS45MyA1LjY5ODE5IDE2OS44NDIgMS42MTY3NyAxNzguNzVDLTIuNDY0NzcgMTg3LjY1NyAxLjQ0Nzk5IDE5OC4xODcgMTAuMzU1MiAyMDIuMjY4QzE5LjI2MjUgMjA2LjM0OSAyOS43OTIxIDIwMi40MzcgMzMuODczNiAxOTMuNTI5WiIgZmlsbD0idXJsKCNoZXJvR3JhZCkiLz4KPHBhdGggZD0iTTEwNi40NCAxODkuMjQyVjQ0LjIzNTlDMTA2LjQ0IDM3Ljk1NzggMTExLjUzIDMyLjg2ODMgMTE3LjgwOCAzMi44NjgzSDM0Ni42ODVDMzUyLjk2MyAzMi44NjgzIDM1OC4wNTMgMzcuOTU3OCAzNTguMDUzIDQ0LjIzNTlWMTg5LjI0MkMzNTguMDUzIDE5NS41MiAzNTIuOTYzIDIwMC42MSAzNDYuNjg1IDIwMC42MUgxMTcuODA4QzExMS41MyAyMDAuNjEgMTA2LjQ0IDE5NS41MiAxMDYuNDQgMTg5LjI0MloiIGZpbGw9IiMzNzNFNzIiLz4KPHBhdGggZD0iTTM0NC4wNzQgNDYuODQ4NEgxMjAuNDE5VjE4Ni42MzNIMzQ0LjA3NFY0Ni44NDg0WiIgZmlsbD0iI0ZBRkNGRiIvPgo8cGF0aCBkPSJNMzI3Ljc4NCAyMDYuNDczSDEzNi43MDhDMTMzLjk1MiAyMDYuNDczIDEzMS43MTggMjA0LjIzOCAxMzEuNzE4IDIwMS40ODJDMTMxLjcxOCAxOTguNzI2IDEzMy45NTIgMTk2LjQ5MiAxMzYuNzA4IDE5Ni40OTJIMzI3Ljc4NEMzMzAuNTQxIDE5Ni40OTIgMzMyLjc3NSAxOTguNzI2IDMzMi43NzUgMjAxLjQ4MkMzMzIuNzc1IDIwNC4yMzggMzMwLjU0MSAyMDYuNDczIDMyNy43ODQgMjA2LjQ3M1oiIGZpbGw9IiMzNzNFNzIiLz4KPHBhdGggZD0iTTM2MC43NDQgMjI1Ljk2M0gxMDMuNzQ5Qzk1LjI3NDQgMjI1Ljk2MyA4Ny40Njc5IDIyMS4zNjMgODMuMzYyMSAyMTMuOTQ5TDgyLjA4ODQgMjExLjY1QzgxLjg4MiAyMTEuMjc3IDgyLjE1MTUgMjEwLjgyIDgyLjU3NzQgMjEwLjgySDM4MS45MTZDMzgyLjM0MiAyMTAuODIgMzgyLjYxMSAyMTEuMjc3IDM4Mi40MDUgMjExLjY1TDM4MS4xMzEgMjEzLjk0OUMzNzcuMDI1IDIyMS4zNjMgMzY5LjIxOCAyMjUuOTYzIDM2MC43NDQgMjI1Ljk2M1oiIGZpbGw9IiNCMUJGRTAiLz4KPHBhdGggZD0iTTM3OS42ODIgMjEzLjI2N0g4NC44MTFDODMuMDUzNCAyMTMuMjY3IDgxLjYyODcgMjExLjg0MiA4MS42Mjg3IDIxMC4wODRWMjAyLjg2MkM4MS42Mjg3IDIwMS4xMDQgODMuMDUzNCAxOTkuNjggODQuODExIDE5OS42OEgzNzkuNjgyQzM4MS40MzkgMTk5LjY4IDM4Mi44NjQgMjAxLjEwNCAzODIuODY0IDIwMi44NjJWMjEwLjA4NEMzODIuODY0IDIxMS44NDIgMzgxLjQzOSAyMTMuMjY3IDM3OS42ODIgMjEzLjI2N1oiIGZpbGw9IiNGOUY5RjkiLz4KPHBhdGggZD0iTTI3MS44NzEgMjE4LjM5MUgxOTIuNjIyQzE4OS44NjYgMjE4LjM5MSAxODcuNjMyIDIxNi4xNTcgMTg3LjYzMiAyMTMuNDAxQzE4Ny42MzIgMjEwLjY0NSAxODkuODY2IDIwOC40MTEgMTkyLjYyMiAyMDguNDExSDI3MS44NzFDMjc0LjYyNyAyMDguNDExIDI3Ni44NjEgMjEwLjY0NSAyNzYuODYxIDIxMy40MDFDMjc2Ljg2MSAyMTYuMTU3IDI3NC42MjcgMjE4LjM5MSAyNzEuODcxIDIxOC4zOTFaIiBmaWxsPSIjQjFCRkUwIi8+CjxwYXRoIGQ9Ik0yNjAuNzEgNTYuOTY5M0g5MS4xNjE0VjE3NC45MjRIMjYwLjcxVjU2Ljk2OTNaIiBmaWxsPSIjRjBBRDgzIi8+CjxwYXRoIGQ9Ik0xNzUuOTM1IDExNS45NDlMMjYwLjcxIDE3NC45MjZIOTEuMTYwNUwxNzUuOTM1IDExNS45NDlaIiBmaWxsPSIjRkFENjg3Ii8+CjxwYXRoIG9wYWNpdHk9IjAuMTUiIGQ9Ik05MS4xNjE2IDcwLjk1N0wxNjIuNjI5IDEyNS4yMDVMMTY0LjI4MiAxMjQuMTMzTDE3NS45MzYgMTMyLjYwOEwxODcuNjE3IDEyNC4wNzVMMTg5LjIxNCAxMjUuMTg2TDI2MC43MTEgNzAuOTU3VjU2Ljk2OTNIOTEuMTYxNlY3MC45NTdaIiBmaWxsPSIjNjYzOUI3Ii8+CjxwYXRoIGQ9Ik05MS4xNjE2IDY2LjAxMjZMMTc1LjkzNiAxMjQuOTlMMjYwLjcxMSA2Ni4wMTI2VjU2Ljk2OTNIOTEuMTYxNlY2Ni4wMTI2WiIgZmlsbD0iI0ZBRDY4NyIvPgo8cGF0aCBvcGFjaXR5PSIwLjIiIGQ9Ik0zNTIuNTA5IDEyOC43NUgyNjEuNjU4TDIzOS43NzEgMTQwLjM0N0wyNTAuNzAzIDExOC4xNzdIMzUyLjUwOVYxMjguNzVaIiBmaWxsPSIjMzczRTcyIi8+CjxwYXRoIGQ9Ik0zNTkuNjYxIDExLjI4NEgyNDguMzc0QzI0My42MjIgMTEuMjg0IDIzOS43NzEgMTUuMTM1NCAyMzkuNzcxIDE5Ljg4NjVWMTQwLjM0OEwyNjAuOTY2IDEyNC4xNjJIMzE3LjEyN0gzNTkuNjYxQzM2NC40MTIgMTI0LjE2MiAzNjguMjY0IDEyMC4zMSAzNjguMjY0IDExNS41NThWMTkuODg2M0MzNjguMjY0IDE1LjEzNTQgMzY0LjQxMyAxMS4yODQgMzU5LjY2MSAxMS4yODRaIiBmaWxsPSIjMjc1MkE5Ii8+CjxwYXRoIGQ9Ik0zMzIuNDIgODIuMzI0MkMzMzAuNjU2IDgxLjI4NTkgMzI5LjU4NSA3OS4zNzk1IDMyOS41ODUgNzcuMzMyMVY1OS4xNzU2QzMyOS41ODUgNDYuODM4NiAzMjAuNzk1IDM2LjUzNDMgMzA5LjE1MyAzNC4xNDczVjMxLjk5OTFDMzA5LjE1MyAyOS4xNjIyIDMwNi44NTQgMjYuODYyNSAzMDQuMDE3IDI2Ljg2MjVDMzAxLjE4MSAyNi44NjI1IDI5OC44ODEgMjkuMTYyMiAyOTguODgxIDMxLjk5OTFWMzQuMTU1MkMyODcuMTQ1IDM2LjYwMTkgMjc4LjQ0OSA0Ny4yNDI4IDI3OC40NDkgNTkuNjU1NFY3Ny4zMzJDMjc4LjQ0OSA3OS40MjE1IDI3Ny4zMDcgODEuMzc2NyAyNzUuNDggODIuNDAxNUMyNzIuNDE2IDg0LjEyMDkgMjcwLjY1IDg3LjQ5MDYgMjcwLjY1IDkxLjAwNDNWOTUuMjQxQzI3MC42NSA5Ni4wMjg3IDI3MS4yODkgOTYuNjY3IDI3Mi4wNzcgOTYuNjY3SDMzNS45NThDMzM2Ljc0NSA5Ni42NjcgMzM3LjM4NCA5Ni4wMjg3IDMzNy4zODQgOTUuMjQxVjkxLjAwNDNDMzM3LjM4NCA4Ny40NTM0IDMzNS40ODEgODQuMTI1MyAzMzIuNDIgODIuMzI0MloiIGZpbGw9IndoaXRlIi8+CjxwYXRoIGQ9Ik0zMDQuMDE3IDExMy4zMzRDMzEwLjU3NCAxMTMuMzM0IDMxNS45MDkgMTA3Ljk5OSAzMTUuOTA5IDEwMS40NDJIMjkyLjEyNkMyOTIuMTI2IDEwNy45OTkgMjk3LjQ2MSAxMTMuMzM0IDMwNC4wMTcgMTEzLjMzNFoiIGZpbGw9IndoaXRlIi8+CjxkZWZzPgo8bGluZWFyR3JhZGllbnQgaWQ9Imhlcm9HcmFkIiB4MT0iMjUyLjI5NiIgeTE9IjM0My4yNiIgeDI9IjIxNC42MzEiIHkyPSItMTA1LjQ0MiIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgo8c3RvcCBzdG9wLWNvbG9yPSIjQUZDOUZGIi8+CjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI0VERjBGRiIvPgo8L2xpbmVhckdyYWRpZW50Pgo8L2RlZnM+Cjwvc3ZnPgo=',ed:'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzYiIGhlaWdodD0iMzYiIHZpZXdCb3g9IjAgMCAzNiAzNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTAgMTBDMCA0LjQ3NzE1IDQuNDc3MTUgMCAxMCAwSDI2QzMxLjUyMjggMCAzNiA0LjQ3NzE1IDM2IDEwVjI2QzM2IDMxLjUyMjggMzEuNTIyOCAzNiAyNiAzNkgxMEM0LjQ3NzE1IDM2IDAgMzEuNTIyOCAwIDI2VjEwWiIgZmlsbD0iI0QwMDExQiIvPgo8cGF0aCBkPSJNMjUuMzc3NyA4LjVDMjcuNjE4IDguNjMxNjUgMjkuNDE2NyA5LjMxNjIyIDI5Ljg5MDMgMTEuMjc3QzMwLjE3NDQgMTIuMzg3NSAyOS44NTk5IDEzLjUzMDggMjkuNDggMTQuMzQ3QzI5LjEwODYgMTUuMTYwMSAyOC42MzEgMTUuOTE4MiAyOC4wNiAxNi42MDA5QzI2Ljk1NTUgMTcuOTQwNiAyNS42NjE4IDE5LjAxOTIgMjQuMTc4MyAxOS45OTk5QzIyLjY5MTEgMjEuMDA0MiAyMS4xMDQ2IDIxLjg0NzEgMTkuNDQ0OSAyMi41MTQ4QzE4LjYyMzYgMjIuODQxOSAxNy43MDg5IDIzLjE2NzggMTYuNjk4OCAyMy4zOTdDMTUuNzUyNCAyMy42MjQxIDE0LjU1MyAyMy43ODc5IDEzLjUxMTUgMjMuNTI2OEMxMi41MzMgMjMuMjk4NSAxMS43NzU1IDIyLjc3NSAxMS42MTc3IDIxLjc2MTJDMTEuNDU5OCAyMC42NTA3IDExLjk5NjcgMTkuNzM2NiAxMi40Njk0IDE5LjAxNzlDMTMuNDQ3NiAxNy41NDc4IDE0LjgwNDYgMTYuNDY5MiAxNi4zNTA4IDE1LjYxOThDMTcuODk3MiAxNC43Mzc2IDE5LjY2NjQgMTQuMDE5IDIyLjAzMTQgMTQuMTE3OEMyMC4xMDY1IDE0LjM0NTggMTguODEyNSAxNC45MzQgMTcuNTE4MiAxNS43ODM0QzE2LjQxNDMgMTYuNTM2MSAxNS4wODkzIDE3LjY0NTcgMTQuNjc5IDE5LjE4MTVDMTQuMzk1MiAyMC4yMjcyIDE0Ljg2ODIgMjAuOTQ3MSAxNS41NjI2IDIxLjI3M0MxNi4yNTcxIDIxLjU5ODggMTcuMzYxNiAyMS42MzE3IDE4LjI0NTIgMjEuNTM0MUMyMC4wNzU4IDIxLjM3MDYgMjEuNTkxMiAyMC42ODQ3IDIyLjg1MjcgMTkuOTY2MUMyNC43Nzc2IDE4Ljg1NTYgMjYuNDgyMiAxNy4zODU1IDI3LjY0OTcgMTUuMzkyOEMyOC4wMjg0IDE0LjczODkgMjguMzc1NSAxMy45ODgzIDI4LjU2NDcgMTMuMTcwOUMyOS4wMDY2IDEwLjk1MDIgMjcuOTY1MSA5Ljc0MDkgMjYuNDE4OSA5LjI1MTQ4QzI0Ljg3MjggOC43NjIwNiAyMi42MDAyIDkuMDIyMjYgMjEuMDIyNCA5LjQ0Njk0QzE3LjgzNDkgMTAuMzI5MSAxNS4yNzg1IDExLjkzIDEzLjAwNjMgMTMuODI0OEMxMS45MDE4IDE0LjczODkgMTAuODkyMiAxNS44MTgxIDkuOTQ0OTYgMTYuOTk1MkM5LjAzMDI4IDE4LjE3MDQgOC4yMTExMSAxOS40NzczIDcuNjcyNzEgMjAuOTQ3NEM3LjQyMDU0IDIxLjc2NCA3LjE5OTQgMjIuNjc5IDcuMzI1NjMgMjMuNjU4OEM3LjY0MTM4IDI2LjI3MjUgMTAuMjkyIDI3LjA1NTkgMTMuMjkwNCAyNi44OTIzQzE3LjA3NzUgMjYuNjY0MSAxOS45NDkzIDI1LjMyNDMgMjIuNTY4IDIzLjgyMjNDMjAuMjAxNCAyNS4zMjQzIDE3LjMyOSAyNi43NjE2IDEzLjk4NDIgMjcuMjg1MUMxMC4yMjkxIDI3LjkzNjUgNi4yNTI3OCAyNy4yMTczIDYgMjMuNTkzMVYyMi45Mzg2QzYuMjUyNzggMjAuNDg4NCA3LjM4ODYgMTguNjkyNCA4LjUyNDczIDE3LjE4OTFDOS43NTU0NSAxNS41NTYzIDExLjExMjQgMTQuMjgyMyAxMi42NTg5IDEzLjEwNjFDMTQuMTczNyAxMS44OTgxIDE1LjkwOTQgMTAuODg0MiAxNy44MDI2IDEwLjA2OEMxOS42OTU5IDkuMjUxNzkgMjEuODc0MSA4LjYzMTY1IDI0LjMzNjIgOC41SDI1LjM3NzdaTTI2LjM1NTQgMTMuMDQwNUMyNi4xNjYyIDEzLjQ5OCAyNS44ODIxIDEzLjk4ODMgMjUuNjYxMiAxNC40Nzc4QzI2LjI2MTEgMTQuNTQzNCAyNi45MjM2IDE0LjU0MzQgMjcuNTU0OCAxNC42MDgyQzI2Ljc5NzcgMTQuOTAyNCAyNi4wMDg5IDE1LjE2MzYgMjUuMjE5NiAxNS40MjU2QzI0Ljk2NzQgMTUuOTQ3OSAyNC42ODMzIDE2LjQ3MDUgMjQuNDMwNSAxNi45OTM2QzI0LjE3OCAxNi42NjY4IDIzLjk4ODggMTYuMjc1IDIzLjczNiAxNS45NDc5TDIxLjQ2MzggMTYuNzMyNUMyMi4wOTUgMTYuMjc1IDIyLjcyNjUgMTUuNzg0NiAyMy4zNTc2IDE1LjMyNzFDMjMuMTY4NCAxNS4wMDEzIDIyLjk0NzMgMTQuNjc0MSAyMi43NTgxIDE0LjM0N0MyMy4xOTk4IDE0LjM4MDIgMjMuNjQxOCAxNC40MTMgMjQuMDgzNyAxNC40MTNDMjQuMjQxMyAxNC40MTMgMjQuMzk5MiAxNC40Nzc4IDI0LjUyNTQgMTQuNDQ1OUMyNC42NTE2IDE0LjQxMzkgMjQuODcyNSAxNC4yMTY2IDI0Ljk5ODcgMTQuMTE5MUMyNS40NDA3IDEzLjc1OTEgMjUuOTE0IDEzLjM2NzMgMjYuMzU1NCAxMy4wNDA1WiIgZmlsbD0iI0Y4RjhGOCIvPgo8L3N2Zz4K',dv:'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzYiIGhlaWdodD0iMzYiIHZpZXdCb3g9IjAgMCAzNiAzNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CjxwYXRoIGQ9Ik0wIDEwQzAgNC40NzcxNSA0LjQ3NzE1IDAgMTAgMEgyNkMzMS41MjI4IDAgMzYgNC40NzcxNSAzNiAxMFYyNkMzNiAzMS41MjI4IDMxLjUyMjggMzYgMjYgMzZIMTBDNC40NzcxNSAzNiAwIDMxLjUyMjggMCAyNlYxMFoiIGZpbGw9IiNDRkVFRkMiLz4KPHBhdGggZD0iTTcuODc2MTEgMTUuNTk3NEwxNC41NTI3IDI4LjIyOTVDMTQuODM0MyAyOC43NjI1IDE1LjI2MjUgMjkuMjA5OCAxNS43OTAyIDI5LjUyMjJDMTYuMzE3OSAyOS44MzQ2IDE2LjkyNDQgMzAgMTcuNTQzIDMwSDIxLjYwMThMMTMuMjYyOSAxNC4yMjA1IiBmaWxsPSJ1cmwoI3BhaW50MF9saW5lYXJfMjA2MF80OTY1KSIvPgo8cGF0aCBkPSJNNyAxNC4zMDQ1TDE0LjU0ODEgMjguMjI5NUMxNC44Mjk5IDI4Ljc2MjUgMTUuMjU4NCAyOS4yMDk4IDE1Ljc4NjQgMjkuNTIyMkMxNi4zMTQ1IDI5LjgzNDYgMTYuOTIxNCAzMCAxNy41NDA0IDMwSDIxLjYwMThMMTMuMjU3NSAxNC4yMjA1IiBmaWxsPSJ1cmwoI3BhaW50MV9saW5lYXJfMjA2MF80OTY1KSIvPgo8dXNlIHhsaW5rOmhyZWY9IiNzdHJva2UwXzIwNjBfNDk2NSIgZmlsbD0idXJsKCNwYWludDJfbGluZWFyXzIwNjBfNDk2NSkiLz4KPHVzZSB4bGluazpocmVmPSIjc3Ryb2tlMF8yMDYwXzQ5NjUiIGZpbGw9InVybCgjcGFpbnQzX2xpbmVhcl8yMDYwXzQ5NjUpIi8+Cjx1c2UgeGxpbms6aHJlZj0iI3N0cm9rZTFfMjA2MF80OTY1IiBmaWxsPSJ1cmwoI3BhaW50NF9saW5lYXJfMjA2MF80OTY1KSIvPgo8dXNlIHhsaW5rOmhyZWY9IiNzdHJva2UxXzIwNjBfNDk2NSIgZmlsbD0idXJsKCNwYWludDVfbGluZWFyXzIwNjBfNDk2NSkiLz4KPHBhdGggZD0iTTI4LjY0ODUgMjAuMzQ2NkMyOC44NzQ4IDIwLjc3NiAyOC45OTUxIDIxLjI1MDggMjguOTk5OCAyMS43MzMyQzI5LjAwNDYgMjIuMjE1NyAyOC44OTM2IDIyLjY5MjYgMjguNjc1OCAyMy4xMjYxTDI1Ljc0MSAyOC45NTNDMjUuNTgzMSAyOS4yNjY5IDI1LjMzNzcgMjkuNTMxNSAyNS4wMzI4IDI5LjcxNjZDMjQuNzI3OSAyOS45MDE3IDI0LjM3NTcgMjkuOTk5OSAyNC4wMTYyIDMwSDIxLjY5OTFMMjUuMjkyNiAyMi44NkMyNi4zODY2IDIwLjY4NjMgMjYuODk2NSAxOC44MTk5IDI2Ljc2NzUgMTYuNzcxN0wyOC42NDg1IDIwLjM0NjZaIiBmaWxsPSJ1cmwoI3BhaW50Nl9saW5lYXJfMjA2MF80OTY1KSIvPgo8ZGVmcz4KPGxpbmVhckdyYWRpZW50IGlkPSJwYWludDBfbGluZWFyXzIwNjBfNDk2NSIgeDE9IjciIHkxPSIxOC4wMDA1IiB4Mj0iMjguOTk1NiIgeTI9IjE4LjAwMDUiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KPHN0b3Agc3RvcC1jb2xvcj0iIzNEMDA1NiIvPgo8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNGRjBCQTIiLz4KPC9saW5lYXJHcmFkaWVudD4KPGxpbmVhckdyYWRpZW50IGlkPSJwYWludDFfbGluZWFyXzIwNjBfNDk2NSIgeDE9IjE1LjI3MzgiIHkxPSIxMy44NTkyIiB4Mj0iMjUuNDUxNSIgeTI9IjI4LjE4NjgiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KPHN0b3Agc3RvcC1jb2xvcj0iIzA5NkM5RCIvPgo8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiM0Q0Q2QkIiLz4KPC9saW5lYXJHcmFkaWVudD4KPGxpbmVhckdyYWRpZW50IGlkPSJwYWludDJfbGluZWFyXzIwNjBfNDk2NSIgeDE9IjciIHkxPSIxOCIgeDI9IjI5LjAwMDMiIHkyPSIxOCIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgo8c3RvcCBzdG9wLWNvbG9yPSIjOEEwQkZGIi8+CjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzJBMDA1NiIvPgo8L2xpbmVhckdyYWRpZW50Pgo8bGluZWFyR3JhZGllbnQgaWQ9InBhaW50M19saW5lYXJfMjA2MF80OTY1IiB4MT0iMy42NjQxNiIgeTE9IjE0LjExNTQiIHgyPSIxNi44OTg4IiB5Mj0iMjYuOTI5NiIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgo8c3RvcCBzdG9wLWNvbG9yPSIjMDk2QzlEIi8+CjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzRDRDZCQiIvPgo8L2xpbmVhckdyYWRpZW50Pgo8bGluZWFyR3JhZGllbnQgaWQ9InBhaW50NF9saW5lYXJfMjA2MF80OTY1IiB4MT0iMTcuOTk1NyIgeTE9IjMwIiB4Mj0iMTcuOTk1NyIgeTI9IjYiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KPHN0b3Agc3RvcC1jb2xvcj0iI0E1NTNGRiIvPgo8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNBRTM4RkYiLz4KPC9saW5lYXJHcmFkaWVudD4KPGxpbmVhckdyYWRpZW50IGlkPSJwYWludDVfbGluZWFyXzIwNjBfNDk2NSIgeDE9IjE1LjY2MDciIHkxPSIxOC44MzI0IiB4Mj0iMzEuMzM4NyIgeTI9IjI5LjY0NDIiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KPHN0b3Agc3RvcC1jb2xvcj0iIzA5NkM5RCIvPgo8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiM0Q0Q2QkIiLz4KPC9saW5lYXJHcmFkaWVudD4KPGxpbmVhckdyYWRpZW50IGlkPSJwYWludDZfbGluZWFyXzIwNjBfNDk2NSIgeDE9Ii03LjYzNTE3IiB5MT0iMTEuNTg2OCIgeDI9IjE5LjcxMjEiIHkyPSIzNC41Njk0IiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CjxzdG9wIHN0b3AtY29sb3I9IiMzRUMxQjUiLz4KPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjM0ZDMkI1Ii8+CjwvbGluZWFyR3JhZGllbnQ+CjxwYXRoIGlkPSJzdHJva2UwXzIwNjBfNDk2NSIgZD0iTTE5LjAyMTUgNkMxOS42Mzc0IDUuOTk5NjUgMjAuMjQxMyA2LjE2NDMzIDIwLjc2NjkgNi40NzU4NkMyMS4yOTI1IDYuNzg3MzggMjEuNzE5MiA3LjIzMzY2IDIyLjAwMDEgNy43NjU1NEwyOC42NTAzIDIwLjM4NkMyOC44NzU4IDIwLjgxMzkgMjguOTk1NSAyMS4yODY4IDI4Ljk5OTkgMjEuNzY3NEMyOS4wMDQyIDIyLjI0NzkgMjguODkzMSAyMi43MjI5IDI4LjY3NTQgMjMuMTU0NUwyNS43NDggMjguOTU3M0MyNS41OTA0IDI5LjI3MDIgMjUuMzQ1NCAyOS41MzM4IDI1LjA0MSAyOS43MTgxQzI0LjczNjYgMjkuOTAyNSAyNC4zODUgMzAuMDAwMSAyNC4wMjYyIDMwSDE5LjEzNTNMMjMuMjg4MiAyMS43NjVMMTQuOTgyMyA2SDE5LjAyMTVaIi8+CjxwYXRoIGlkPSJzdHJva2UxXzIwNjBfNDk2NSIgZD0iTTI4LjY0NzggMjAuMzk3N0MyOC44NzQ5IDIwLjgyNSAyOC45OTU1IDIxLjI5NzQgMjguOTk5OSAyMS43Nzc0QzI5LjAwNDMgMjIuMjU3NCAyOC44OTI0IDIyLjczMTggMjguNjczMiAyMy4xNjI5TDI1LjcyNDkgMjguOTU4NkMyNS41NjY2IDI5LjI3MDMgMjUuMzIwOCAyOS41MzMgMjUuMDE1MyAyOS43MTdDMjQuNzA5OCAyOS45MDExIDI0LjM1NjggMjkuOTk5MSAyMy45OTY0IDMwSDE5LjA3MDhMMjMuMjUzMiAyMS43NzVDMjUuNTQ2NiAxNy4yNTk2IDI1LjI4NjEgMTQuMDcyMSAyMS45NTA1IDcuNzk1M0wyOC42NDc4IDIwLjM5NzdaIi8+CjwvZGVmcz4KPC9zdmc+Cg==',edm:'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzYiIGhlaWdodD0iMzYiIHZpZXdCb3g9IjUgNyAyNiAyMiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cGF0aCBkPSJNMjUuMzc3NyA4LjVDMjcuNjE4IDguNjMxNjUgMjkuNDE2NyA5LjMxNjIyIDI5Ljg5MDMgMTEuMjc3QzMwLjE3NDQgMTIuMzg3NSAyOS44NTk5IDEzLjUzMDggMjkuNDggMTQuMzQ3QzI5LjEwODYgMTUuMTYwMSAyOC42MzEgMTUuOTE4MiAyOC4wNiAxNi42MDA5QzI2Ljk1NTUgMTcuOTQwNiAyNS42NjE4IDE5LjAxOTIgMjQuMTc4MyAxOS45OTk5QzIyLjY5MTEgMjEuMDA0MiAyMS4xMDQ2IDIxLjg0NzEgMTkuNDQ0OSAyMi41MTQ4QzE4LjYyMzYgMjIuODQxOSAxNy43MDg5IDIzLjE2NzggMTYuNjk4OCAyMy4zOTdDMTUuNzUyNCAyMy42MjQxIDE0LjU1MyAyMy43ODc5IDEzLjUxMTUgMjMuNTI2OEMxMi41MzMgMjMuMjk4NSAxMS43NzU1IDIyLjc3NSAxMS42MTc3IDIxLjc2MTJDMTEuNDU5OCAyMC42NTA3IDExLjk5NjcgMTkuNzM2NiAxMi40Njk0IDE5LjAxNzlDMTMuNDQ3NiAxNy41NDc4IDE0LjgwNDYgMTYuNDY5MiAxNi4zNTA4IDE1LjYxOThDMTcuODk3MiAxNC43Mzc2IDE5LjY2NjQgMTQuMDE5IDIyLjAzMTQgMTQuMTE3OEMyMC4xMDY1IDE0LjM0NTggMTguODEyNSAxNC45MzQgMTcuNTE4MiAxNS43ODM0QzE2LjQxNDMgMTYuNTM2MSAxNS4wODkzIDE3LjY0NTcgMTQuNjc5IDE5LjE4MTVDMTQuMzk1MiAyMC4yMjcyIDE0Ljg2ODIgMjAuOTQ3MSAxNS41NjI2IDIxLjI3M0MxNi4yNTcxIDIxLjU5ODggMTcuMzYxNiAyMS42MzE3IDE4LjI0NTIgMjEuNTM0MUMyMC4wNzU4IDIxLjM3MDYgMjEuNTkxMiAyMC42ODQ3IDIyLjg1MjcgMTkuOTY2MUMyNC43Nzc2IDE4Ljg1NTYgMjYuNDgyMiAxNy4zODU1IDI3LjY0OTcgMTUuMzkyOEMyOC4wMjg0IDE0LjczODkgMjguMzc1NSAxMy45ODgzIDI4LjU2NDcgMTMuMTcwOUMyOS4wMDY2IDEwLjk1MDIgMjcuOTY1MSA5Ljc0MDkgMjYuNDE4OSA5LjI1MTQ4QzI0Ljg3MjggOC43NjIwNiAyMi42MDAyIDkuMDIyMjYgMjEuMDIyNCA5LjQ0Njk0QzE3LjgzNDkgMTAuMzI5MSAxNS4yNzg1IDExLjkzIDEzLjAwNjMgMTMuODI0OEMxMS45MDE4IDE0LjczODkgMTAuODkyMiAxNS44MTgxIDkuOTQ0OTYgMTYuOTk1MkM5LjAzMDI4IDE4LjE3MDQgOC4yMTExMSAxOS40NzczIDcuNjcyNzEgMjAuOTQ3NEM3LjQyMDU0IDIxLjc2NCA3LjE5OTQgMjIuNjc5IDcuMzI1NjMgMjMuNjU4OEM3LjY0MTM4IDI2LjI3MjUgMTAuMjkyIDI3LjA1NTkgMTMuMjkwNCAyNi44OTIzQzE3LjA3NzUgMjYuNjY0MSAxOS45NDkzIDI1LjMyNDMgMjIuNTY4IDIzLjgyMjNDMjAuMjAxNCAyNS4zMjQzIDE3LjMyOSAyNi43NjE2IDEzLjk4NDIgMjcuMjg1MUMxMC4yMjkxIDI3LjkzNjUgNi4yNTI3OCAyNy4yMTczIDYgMjMuNTkzMVYyMi45Mzg2QzYuMjUyNzggMjAuNDg4NCA3LjM4ODYgMTguNjkyNCA4LjUyNDczIDE3LjE4OTFDOS43NTU0NSAxNS41NTYzIDExLjExMjQgMTQuMjgyMyAxMi42NTg5IDEzLjEwNjFDMTQuMTczNyAxMS44OTgxIDE1LjkwOTQgMTAuODg0MiAxNy44MDI2IDEwLjA2OEMxOS42OTU5IDkuMjUxNzkgMjEuODc0MSA4LjYzMTY1IDI0LjMzNjIgOC41SDI1LjM3NzdaTTI2LjM1NTQgMTMuMDQwNUMyNi4xNjYyIDEzLjQ5OCAyNS44ODIxIDEzLjk4ODMgMjUuNjYxMiAxNC40Nzc4QzI2LjI2MTEgMTQuNTQzNCAyNi45MjM2IDE0LjU0MzQgMjcuNTU0OCAxNC42MDgyQzI2Ljc5NzcgMTQuOTAyNCAyNi4wMDg5IDE1LjE2MzYgMjUuMjE5NiAxNS40MjU2QzI0Ljk2NzQgMTUuOTQ3OSAyNC42ODMzIDE2LjQ3MDUgMjQuNDMwNSAxNi45OTM2QzI0LjE3OCAxNi42NjY4IDIzLjk4ODggMTYuMjc1IDIzLjczNiAxNS45NDc5TDIxLjQ2MzggMTYuNzMyNUMyMi4wOTUgMTYuMjc1IDIyLjcyNjUgMTUuNzg0NiAyMy4zNTc2IDE1LjMyNzFDMjMuMTY4NCAxNS4wMDEzIDIyLjk0NzMgMTQuNjc0MSAyMi43NTgxIDE0LjM0N0MyMy4xOTk4IDE0LjM4MDIgMjMuNjQxOCAxNC40MTMgMjQuMDgzNyAxNC40MTNDMjQuMjQxMyAxNC40MTMgMjQuMzk5MiAxNC40Nzc4IDI0LjUyNTQgMTQuNDQ1OUMyNC42NTE2IDE0LjQxMzkgMjQuODcyNSAxNC4yMTY2IDI0Ljk5ODcgMTQuMTE5MUMyNS40NDA3IDEzLjc1OTEgMjUuOTE0IDEzLjM2NzMgMjYuMzU1NCAxMy4wNDA1WiIgZmlsbD0iI0QwMDExQiIvPjwvc3ZnPg==',dvm:'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzYiIGhlaWdodD0iMzYiIHZpZXdCb3g9IjYgNSAyNCAyNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CjxwYXRoIGQ9Ik0wIDEwQzAgNC40NzcxNSA0LjQ3NzE1IDAgMTAgMEgyNkMzMS41MjI4IDAgMzYgNC40NzcxNSAzNiAxMFYyNkMzNiAzMS41MjI4IDMxLjUyMjggMzYgMjYgMzZIMTBDNC40NzcxNSAzNiAwIDMxLjUyMjggMCAyNlYxMFoiIGZpbGw9Im5vbmUiLz4KPHBhdGggZD0iTTcuODc2MTEgMTUuNTk3NEwxNC41NTI3IDI4LjIyOTVDMTQuODM0MyAyOC43NjI1IDE1LjI2MjUgMjkuMjA5OCAxNS43OTAyIDI5LjUyMjJDMTYuMzE3OSAyOS44MzQ2IDE2LjkyNDQgMzAgMTcuNTQzIDMwSDIxLjYwMThMMTMuMjYyOSAxNC4yMjA1IiBmaWxsPSJ1cmwoI3BhaW50MF9saW5lYXJfMjA2MF80OTY1KSIvPgo8cGF0aCBkPSJNNyAxNC4zMDQ1TDE0LjU0ODEgMjguMjI5NUMxNC44Mjk5IDI4Ljc2MjUgMTUuMjU4NCAyOS4yMDk4IDE1Ljc4NjQgMjkuNTIyMkMxNi4zMTQ1IDI5LjgzNDYgMTYuOTIxNCAzMCAxNy41NDA0IDMwSDIxLjYwMThMMTMuMjU3NSAxNC4yMjA1IiBmaWxsPSJ1cmwoI3BhaW50MV9saW5lYXJfMjA2MF80OTY1KSIvPgo8dXNlIHhsaW5rOmhyZWY9IiNzdHJva2UwXzIwNjBfNDk2NSIgZmlsbD0idXJsKCNwYWludDJfbGluZWFyXzIwNjBfNDk2NSkiLz4KPHVzZSB4bGluazpocmVmPSIjc3Ryb2tlMF8yMDYwXzQ5NjUiIGZpbGw9InVybCgjcGFpbnQzX2xpbmVhcl8yMDYwXzQ5NjUpIi8+Cjx1c2UgeGxpbms6aHJlZj0iI3N0cm9rZTFfMjA2MF80OTY1IiBmaWxsPSJ1cmwoI3BhaW50NF9saW5lYXJfMjA2MF80OTY1KSIvPgo8dXNlIHhsaW5rOmhyZWY9IiNzdHJva2UxXzIwNjBfNDk2NSIgZmlsbD0idXJsKCNwYWludDVfbGluZWFyXzIwNjBfNDk2NSkiLz4KPHBhdGggZD0iTTI4LjY0ODUgMjAuMzQ2NkMyOC44NzQ4IDIwLjc3NiAyOC45OTUxIDIxLjI1MDggMjguOTk5OCAyMS43MzMyQzI5LjAwNDYgMjIuMjE1NyAyOC44OTM2IDIyLjY5MjYgMjguNjc1OCAyMy4xMjYxTDI1Ljc0MSAyOC45NTNDMjUuNTgzMSAyOS4yNjY5IDI1LjMzNzcgMjkuNTMxNSAyNS4wMzI4IDI5LjcxNjZDMjQuNzI3OSAyOS45MDE3IDI0LjM3NTcgMjkuOTk5OSAyNC4wMTYyIDMwSDIxLjY5OTFMMjUuMjkyNiAyMi44NkMyNi4zODY2IDIwLjY4NjMgMjYuODk2NSAxOC44MTk5IDI2Ljc2NzUgMTYuNzcxN0wyOC42NDg1IDIwLjM0NjZaIiBmaWxsPSJ1cmwoI3BhaW50Nl9saW5lYXJfMjA2MF80OTY1KSIvPgo8ZGVmcz4KPGxpbmVhckdyYWRpZW50IGlkPSJwYWludDBfbGluZWFyXzIwNjBfNDk2NSIgeDE9IjciIHkxPSIxOC4wMDA1IiB4Mj0iMjguOTk1NiIgeTI9IjE4LjAwMDUiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KPHN0b3Agc3RvcC1jb2xvcj0iIzNEMDA1NiIvPgo8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNGRjBCQTIiLz4KPC9saW5lYXJHcmFkaWVudD4KPGxpbmVhckdyYWRpZW50IGlkPSJwYWludDFfbGluZWFyXzIwNjBfNDk2NSIgeDE9IjE1LjI3MzgiIHkxPSIxMy44NTkyIiB4Mj0iMjUuNDUxNSIgeTI9IjI4LjE4NjgiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KPHN0b3Agc3RvcC1jb2xvcj0iIzA5NkM5RCIvPgo8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiM0Q0Q2QkIiLz4KPC9saW5lYXJHcmFkaWVudD4KPGxpbmVhckdyYWRpZW50IGlkPSJwYWludDJfbGluZWFyXzIwNjBfNDk2NSIgeDE9IjciIHkxPSIxOCIgeDI9IjI5LjAwMDMiIHkyPSIxOCIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgo8c3RvcCBzdG9wLWNvbG9yPSIjOEEwQkZGIi8+CjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzJBMDA1NiIvPgo8L2xpbmVhckdyYWRpZW50Pgo8bGluZWFyR3JhZGllbnQgaWQ9InBhaW50M19saW5lYXJfMjA2MF80OTY1IiB4MT0iMy42NjQxNiIgeTE9IjE0LjExNTQiIHgyPSIxNi44OTg4IiB5Mj0iMjYuOTI5NiIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgo8c3RvcCBzdG9wLWNvbG9yPSIjMDk2QzlEIi8+CjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzRDRDZCQiIvPgo8L2xpbmVhckdyYWRpZW50Pgo8bGluZWFyR3JhZGllbnQgaWQ9InBhaW50NF9saW5lYXJfMjA2MF80OTY1IiB4MT0iMTcuOTk1NyIgeTE9IjMwIiB4Mj0iMTcuOTk1NyIgeTI9IjYiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KPHN0b3Agc3RvcC1jb2xvcj0iI0E1NTNGRiIvPgo8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNBRTM4RkYiLz4KPC9saW5lYXJHcmFkaWVudD4KPGxpbmVhckdyYWRpZW50IGlkPSJwYWludDVfbGluZWFyXzIwNjBfNDk2NSIgeDE9IjE1LjY2MDciIHkxPSIxOC44MzI0IiB4Mj0iMzEuMzM4NyIgeTI9IjI5LjY0NDIiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KPHN0b3Agc3RvcC1jb2xvcj0iIzA5NkM5RCIvPgo8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiM0Q0Q2QkIiLz4KPC9saW5lYXJHcmFkaWVudD4KPGxpbmVhckdyYWRpZW50IGlkPSJwYWludDZfbGluZWFyXzIwNjBfNDk2NSIgeDE9Ii03LjYzNTE3IiB5MT0iMTEuNTg2OCIgeDI9IjE5LjcxMjEiIHkyPSIzNC41Njk0IiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CjxzdG9wIHN0b3AtY29sb3I9IiMzRUMxQjUiLz4KPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjM0ZDMkI1Ii8+CjwvbGluZWFyR3JhZGllbnQ+CjxwYXRoIGlkPSJzdHJva2UwXzIwNjBfNDk2NSIgZD0iTTE5LjAyMTUgNkMxOS42Mzc0IDUuOTk5NjUgMjAuMjQxMyA2LjE2NDMzIDIwLjc2NjkgNi40NzU4NkMyMS4yOTI1IDYuNzg3MzggMjEuNzE5MiA3LjIzMzY2IDIyLjAwMDEgNy43NjU1NEwyOC42NTAzIDIwLjM4NkMyOC44NzU4IDIwLjgxMzkgMjguOTk1NSAyMS4yODY4IDI4Ljk5OTkgMjEuNzY3NEMyOS4wMDQyIDIyLjI0NzkgMjguODkzMSAyMi43MjI5IDI4LjY3NTQgMjMuMTU0NUwyNS43NDggMjguOTU3M0MyNS41OTA0IDI5LjI3MDIgMjUuMzQ1NCAyOS41MzM4IDI1LjA0MSAyOS43MTgxQzI0LjczNjYgMjkuOTAyNSAyNC4zODUgMzAuMDAwMSAyNC4wMjYyIDMwSDE5LjEzNTNMMjMuMjg4MiAyMS43NjVMMTQuOTgyMyA2SDE5LjAyMTVaIi8+CjxwYXRoIGlkPSJzdHJva2UxXzIwNjBfNDk2NSIgZD0iTTI4LjY0NzggMjAuMzk3N0MyOC44NzQ5IDIwLjgyNSAyOC45OTU1IDIxLjI5NzQgMjguOTk5OSAyMS43Nzc0QzI5LjAwNDMgMjIuMjU3NCAyOC44OTI0IDIyLjczMTggMjguNjczMiAyMy4xNjI5TDI1LjcyNDkgMjguOTU4NkMyNS41NjY2IDI5LjI3MDMgMjUuMzIwOCAyOS41MzMgMjUuMDE1MyAyOS43MTdDMjQuNzA5OCAyOS45MDExIDI0LjM1NjggMjkuOTk5MSAyMy45OTY0IDMwSDE5LjA3MDhMMjMuMjUzMiAyMS43NzVDMjUuNTQ2NiAxNy4yNTk2IDI1LjI4NjEgMTQuMDcyMSAyMS45NTA1IDcuNzk1M0wyOC42NDc4IDIwLjM5NzdaIi8+CjwvZGVmcz4KPC9zdmc+Cg=='};
+const $=(s,r=document)=>r.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const chev='<svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M5.25 10.5L8.75 7l-3.5-3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const sep='<svg width="12" height="12" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M5.25 10.5L8.75 7l-3.5-3.5" stroke="#8A94A6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const phone='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2" stroke="#121A2B" stroke-width="1.8"/><path d="M12 18h.01" stroke="#121A2B" stroke-width="1.8" stroke-linecap="round"/></svg>';
+const kpiIco=c=>`<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M2.25 2.25v13.5h13.5M15 13.5v2.25M12 12v3.75M9 9.75v6M6 12v3.75M15.75 4.5L10.5 9.75 7.5 7.5l-3 3" stroke="${c}" stroke-width="1.13" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const tri='<svg width="10" height="6" viewBox="0 0 10 6" fill="#fff" aria-hidden="true"><path d="M0 0h10L5 6z"/></svg>';
+
+/* ---------- data ---------- */
+const pick=(a,i)=>a[i%a.length];
+const id=i=>String(202102250+i);
+const code=i=>'2021022501CZ4000'+String(172+i).padStart(4,'0')+(i%3?'':'555555555555');
+const S={tab:'1',page:{1:1,2:1,3:1,4:1},size:7,q:'',seq:300};
+function gen(n,f){return Array.from({length:n},(_,i)=>f(i))}
+const D={
+  1:gen(56,i=>({id:id(i),code:code(i),status:'Teste Hazır'})),
+  2:gen(28,i=>{const st=pick(['Onaya Hazır','Onaya Hazır','Onaya Hazır','3.Onaya Sunuldu','2.Onaya Sunuldu','Onaya Hazır','1.Onaya Sunuldu'],i);return{id:id(i),status:st,err:pick([0,3,5,0,0,0,2,0],i),total:pick([20,17,15,20,20,20,18,12],i)}}),
+  3:gen(28,i=>({id:id(i),status:i<2?'Gönderiliyor':'Gönderime Hazır',sent:pick([20,12,5,12,12,10,8,14],i),wait:pick([5,8,10,7,7,12,4,6],i),err:pick([0,3,0,5,0,0,0,1],i),when:''})),
+  4:gen(28,i=>({id:id(i),rcpt:pick([20,12,5,12,12,10,9,30],i),date:`${String(12-(i%9)).padStart(2,'0')}.12.2026 - ${String(9+i%8).padStart(2,'0')}:${pick(['05','20','36','48'],i)}`,status:pick(['Gönderim Tamamlandı','İptal Edildi','İptal Edildi','Gönderim Tamamlandı','Gönderim Tamamlandı','Gönderim Tamamlandı','Gönderim Tamamlandı'],i)}))
+};
+const RECENT=[
+  {ch:'ed',status:'Onay Öncesi İşlem',n:5},{ch:'dv',status:'Teste Hazır',n:8},{ch:'sms',status:'3.Onaya Sunuldu',n:10},{ch:'sms',status:'Teste Hazır',n:7},{ch:'sms',status:'Gönderildi',n:7}
+];
+const TEMPLATES={
+  'Vergi borcu hatırlatma':[['ad_soyad','Evet','—','Metin','Hayır','50'],['vkn','Evet','—','Sayı (10)','Hayır','10'],['borc_tutari','Evet','0,00','Para','Hayır','15'],['son_odeme','Evet','—','Tarih','Hayır','10'],['vergi_dairesi','Hayır','Merkez','Metin','Evet','40'],['iletisim','Hayır','189','Metin','Evet','20']],
+  'Beyanname dönemi duyurusu':[['ad_soyad','Evet','—','Metin','Hayır','50'],['beyanname_turu','Evet','KDV','Metin','Hayır','20'],['donem','Evet','—','Ay/Yıl','Hayır','7'],['son_gun','Evet','—','Tarih','Hayır','10']],
+  'e-Tebligat bilgilendirme':[['ad_soyad','Evet','—','Metin','Hayır','50'],['tebligat_no','Evet','—','Metin','Hayır','20'],['tebligat_tarihi','Evet','—','Tarih','Hayır','10'],['link','Hayır','ivd.gib.gov.tr','URL','Evet','60'],['iletisim','Hayır','189','Metin','Evet','20']]
+};
+const W={step:1,mode:'sablon',tpl:'',checked:{},title:'',desc:'',body:'',edit:false,op:'',when:'plan',date:'',time:''};
+function resetW(){Object.assign(W,{step:1,mode:'sablon',tpl:'',checked:{},title:'',desc:'',body:'',edit:false,op:'',when:'plan',date:'',time:''})}
+
+/* ---------- ui helpers ---------- */
+function toast(msg,kind='ok'){const t=document.createElement('div');t.className='toast '+kind;t.textContent=msg;$('#toasts').appendChild(t);setTimeout(()=>t.remove(),3200)}
+let modalCb=null;
+function modal(title,body,buttons){$('#mt').textContent=title;$('#mbody').innerHTML=body;const f=$('#mfoot');f.innerHTML='';buttons.forEach(b=>{const e=document.createElement('button');e.type='button';e.className='btn lg '+(b.cls||'');e.textContent=b.label;e.onclick=()=>{if(b.fn&&b.fn()===false)return;closeModal()};f.appendChild(e)});$('#ov').hidden=false;setTimeout(()=>{const i=$('#mbody input,#mbody select');(i||f.lastChild).focus()},30)}
+function closeModal(){$('#ov').hidden=true}
+$('#ov').addEventListener('click',e=>{if(e.target.id==='ov')closeModal()});
+function closePops(except){document.querySelectorAll('.pop').forEach(p=>{if(p!==except)p.hidden=true})}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closePops();closeModal()}});
+document.addEventListener('click',e=>{
+  const pb=e.target.closest('[data-pop]');
+  if(pb){const p=document.getElementById(pb.dataset.pop);const was=p.hidden;closePops();p.hidden=!was;if(pb.dataset.pop==='notif')$('#dot').style.display='none';e.stopPropagation();return}
+  const go=e.target.closest('[data-go]');if(go){location.hash=go.dataset.go;closePops();return}
+  const ts=e.target.closest('[data-toast]');if(ts){toast(ts.dataset.toast,'warn');closePops();return}
+  if(!e.target.closest('.pop'))closePops();
+});
+
+/* ---------- views ---------- */
+function crumb(items){return '<nav class="crumb" aria-label="Konum">'+items.map((it,i)=>i<items.length-1?`<a href="${it[1]}">${it[0]}</a>${sep}`:`<b>${it[0]}</b>`).join('')+'</nav>'}
+function chLabel(c){return c==='ed'?`<span class="chl"><img src="${IMG.ed}" alt="">e-Devlet</span>`:c==='dv'?`<span class="chl"><img src="${IMG.dvm}" alt="">Dijital Vergi Dairesi</span>`:`<span class="chl"><svg viewBox="0 0 18 18" fill="none" aria-hidden="true"><rect x="3.75" y="1.5" width="10.5" height="15" rx="1.5" stroke="#2752A9" stroke-width="1.8"/></svg>SMS</span>`}
+
+function vHome(){
+  const card=(icon,name,color,href)=>`<article class="card ch"><div class="ch-h"><div>${icon}<h3 style="color:${color}">${name}</h3></div><a class="ghost" href="${href}">Kanala git ${chev}</a></div><div><div class="ch-n">35</div><div class="ch-s">Devam eden gönderim</div></div><div class="mini"><div>Bu ay iletilen <b>0</b></div><div>Toplam iletilen <b>0</b></div></div></article>`;
+  const smsIco='<svg width="36" height="36" viewBox="0 0 36 36" fill="none" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#CAD9FB"/><rect x="12" y="8" width="12" height="20" rx="2" stroke="#4C6EF5" stroke-width="1.67"/><path d="M17 24h2" stroke="#4C6EF5" stroke-width="1.67"/></svg>';
+  const rows=RECENT.filter(r=>match([r.status,r.n,r.ch==='ed'?'e-Devlet':r.ch==='dv'?'Dijital Vergi Dairesi':'SMS'])).map(r=>`<tr><td>—</td><td>${chLabel(r.ch)}</td><td>${esc(r.status)}</td><td>${r.n}</td><td>12.12.2026 - 13:36</td></tr>`).join('')||'<tr class="empty"><td colspan="5" style="text-align:center">Aramanızla eşleşen gönderim yok.</td></tr>';
+  return `<h1 style="font-size:30px;line-height:40px;color:#1A2233">Anasayfa</h1>
+  <section class="hero"><div><h2>Hoş Geldiniz</h2><p>SMS, e-Devlet ve Dijital Vergi Dairesi kanallarındaki bilgilendirme süreçlerini tek ekrandan yürütebilirsiniz.</p><a class="btn lg" href="#kilavuz" style="text-decoration:none;margin-top:4px;background:#2752A9">Kılavuzlar ve Yardım</a></div><img src="${IMG.hero}" alt=""></section>
+  <div class="chs">${card(smsIco,'SMS','#153678','#sms')}${card(`<img src="${IMG.ed}" alt="" width="36" height="36">`,'e-Devlet','#121A2B','#edevlet')}${card(`<img src="${IMG.dv}" alt="" width="36" height="36">`,'Dijital Vergi Dairesi','#121A2B','#dvd')}</div>
+  <section class="card" style="padding:20px 20px 24px;display:flex;flex-direction:column;gap:16px"><div class="ch-h"><h2 style="margin:0;font-size:18px;color:#153678">Son Gönderimler</h2><a class="ghost" href="#sms">Kanala git ${chev}</a></div>
+  <table class="t l r"><thead><tr><th scope="col" style="width:20%">Gönderim</th><th scope="col" style="width:20%">Kanal</th><th scope="col" style="width:20%">Durum</th><th scope="col" style="width:20%">Alıcı</th><th scope="col" style="width:20%">Güncelleme</th></tr></thead><tbody>${rows}</tbody></table></section>`;
+}
+
+function match(vals){if(!S.q)return true;const q=S.q.toLocaleLowerCase('tr');return vals.some(v=>String(v).toLocaleLowerCase('tr').includes(q))}
+const TABS=[['1','Onay Öncesi İşlemi Devam Eden'],['2','Onay İşlemi Devam Eden'],['3','Gönderim İşlemi Devam Eden'],['4','İşlemi Yapılan Son Bildirimler']];
+const COLS={
+  1:[['Adı',35],['Durum',35],['',30]],
+  2:[['Adı',21],['Durum',21],['Hatalı',21],['Gönderilecek Toplam Sayı',22],['',15]],
+  3:[['Adı',18],['Durum',18],['Gönderilen',18],['Devam Eden',18],['Hatalı',16],['',12]],
+  4:[['Adı',22],['Alıcı Sayısı',22],['İşlem Tarihi',22],['Durum',22],['',12]]
+};
+function rowHtml(t,r){
+  if(t==='1')return `<tr data-id="${r.id}"><td style="text-align:left">${r.id}</td><td style="text-align:left">${r.code}</td><td><div class="acts"><button class="btn" data-a="test">${r.status==='Test Gönderiliyor'?'Test Gönderiliyor…':'Test Gönderimini Başlat'}</button><button class="btn out" data-a="cancel">İptal Et</button></div></td></tr>`;
+  if(t==='2'){const dis=/Sunuldu/.test(r.status);return `<tr data-id="${r.id}"><td>${r.id}</td><td>${r.status}</td><td class="${r.err?'err':''}">${r.err}</td><td>${r.total}</td><td><button class="btn" data-a="approve" ${dis?'disabled':''}>Onaya Gönder</button></td></tr>`}
+  if(t==='3')return `<tr data-id="${r.id}"><td>${r.id}</td><td>${r.status}${r.when?`<div style="font-size:11px;color:#6A7383;margin-top:2px">${esc(r.when)}</div>`:''}</td><td>${r.sent}</td><td>${r.wait}</td><td class="${r.err?'err':''}">${r.err}</td><td><div class="dd"><button class="btn" data-a="menu" aria-haspopup="menu" style="width:92px;justify-content:space-between">İşlem ${tri}</button><div class="pop menu" role="menu" hidden><button type="button" role="menuitem" data-a="schedule">Gönderim Zamanı Ekle</button><button type="button" role="menuitem" data-a="send">Gönder</button><button type="button" role="menuitem" data-a="cancel">İptal Et</button></div></div></td></tr>`;
+  return `<tr data-id="${r.id}"><td>${r.id}</td><td>${r.rcpt}</td><td>${r.date}</td><td class="${/İptal/.test(r.status)?'err':''}">${r.status}</td><td><button class="btn" data-a="detail">Detay</button></td></tr>`;
+}
+function rowText(t,r){return Object.values(r)}
+function vSms(){
+  const t=S.tab,all=D[t].filter(r=>match(rowText(t,r))),pages=Math.max(1,Math.ceil(all.length/S.size));
+  if(S.page[t]>pages)S.page[t]=pages;
+  const p=S.page[t],rows=all.slice((p-1)*S.size,p*S.size);
+  const cols=COLS[t].map(([n,w])=>`<th scope="col" style="width:${w}%;${t==='1'&&n?'text-align:left':''}">${n||'<span class="sr">İşlemler</span>'}</th>`).join('');
+  const body=rows.map(r=>rowHtml(t,r)).join('')||`<tr class="empty"><td colspan="${COLS[t].length}">${S.q?'Aramanızla eşleşen kayıt bulunamadı.':'Bu listede kayıt yok.'}</td></tr>`;
+  let pg=[];if(pages<=5)pg=[...Array(pages)].map((_,i)=>i+1);else{pg=[1,2,3];if(p>3&&p<pages)pg.push(p);pg=[...new Set(pg)].sort((a,b)=>a-b);pg.push('…',pages)}
+  const counts={1:D[1].length,2:D[2].length,3:D[3].length,4:D[4].length};
+  const inProg=D[1].length+D[2].length+D[3].length;
+  return `<div class="ph"><div class="ph-l">${crumb([['Anasayfa','#anasayfa'],['SMS']])}<div class="ttl"><span>${phone}</span><h1>SMS Kanalı</h1></div></div><a class="soft" href="#yeni-1">${t==='4'?'Yeni Gönderim Oluştur':'Yeni Gönderim'} <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M7 1.5v11M1.5 7h11" stroke="#153678" stroke-width="2" stroke-linecap="round"/></svg></a></div>
+  <div class="card kpi"><div><i style="background:#E6F2FC">${kpiIco('#1769AD')}</i><span>İşlemi Devam Eden</span><b>${inProg}</b></div><div><i style="background:#E6FCF5">${kpiIco('#0CA678')}</i><span>Gönderimi Yapılan</span><b>${D[4].filter(r=>/Tamam/.test(r.status)).length}</b></div><div><i style="background:#FCF2E6">${kpiIco('#C29157')}</i><span>Bu Ay Gönderilen</span><b>${S.sentMonth||0}</b></div><div><i style="background:#E6F3FF">${kpiIco('#2752A9')}</i><span>Toplam Gönderilen</span><b>${D[4].length}</b></div></div>
+  <section class="card panel"><div class="tabs" role="tablist">${TABS.map(([k,l])=>`<button role="tab" aria-selected="${k===t}" data-tab="${k}">${l} <em>${counts[k]}</em></button>`).join('')}</div>
+  <div class="fade" id="tbl"><table class="t"><thead><tr>${cols}</tr></thead><tbody>${body}</tbody></table>
+  <div class="pager"><span>${all.length} sonuçtan <b>${rows.length}</b> adet gösteriliyor.</span><div style="display:flex;align-items:center"><label>Her sayfada <select id="size">${[7,10,25].map(n=>`<option ${n===S.size?'selected':''}>${n}</option>`).join('')}</select> satır göster</label>
+  <nav class="pages" aria-label="Sayfalar"><button data-pg="${p-1}" aria-label="Önceki sayfa" ${p<=1?'disabled':''}><svg width="12" height="12" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M8.75 10.5L5.25 7l3.5-3.5" stroke="#5F6B7E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>${pg.map(n=>n==='…'?'<span>…</span>':`<button data-pg="${n}" class="${n===p?'on':''}" ${n===p?'aria-current="page"':''}>${n}</button>`).join('')}<button data-pg="${p+1}" aria-label="Sonraki sayfa" ${p>=pages?'disabled':''}><svg width="12" height="12" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M5.25 10.5L8.75 7l-3.5-3.5" stroke="#5F6B7E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></nav></div></div></div></section>`;
+}
+
+function stepper(cur){
+  const L=['Gönderim Türü','Adım 2','Adım 3','Adım 4','Özet'];
+  return '<ol class="card steps" aria-label="Gönderim adımları">'+L.map((l,i)=>{const n=i+1,on=n<=cur,st=n<cur?'Tamamlandı':n===cur?(cur===1?'Devam Ediyor':'Tamamlanıyor'):'Bekleniyor';
+    const c=n===5?'<svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M5 3.5h6M5 7h6M5 10.5h6M3 3.5h.01M3 7h.01M3 10.5h.01" stroke="#121A2B" stroke-width="1.4" stroke-linecap="round"/></svg>':n;
+    return `<li ${n===cur?'aria-current="step"':''}><span class="sc ${on?'on':''}">${c}</span><span class="st"><b>${l}</b><small class="${on?'on':''}">${st}</small></span></li>`+(n<5?`<li class="ln ${n<cur||(n===cur&&cur===1)?'on':''}" aria-hidden="true"></li>`:'')}).join('')+'</ol>';
+}
+function vWiz1(){
+  const rows=W.tpl?TEMPLATES[W.tpl].map((r,i)=>`<tr><td><input type="checkbox" aria-label="${r[0]} seç" data-ck="${i}" ${W.checked[i]?'checked':''}></td>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join(''):'';
+  return `<div class="ph-l">${crumb([['Anasayfa','#anasayfa'],['SMS','#sms'],['Yeni Bildirim Oluştur']])}<div class="ttl"><span>${phone}</span><h1>SMS</h1></div></div>${stepper(1)}
+  <section class="card sec fade"><h2>Gönderimi Nasıl Oluşturmak İstersiniz?</h2><div class="b">
+  <div class="radios" role="radiogroup"><label><input type="radio" name="mode" value="sablon" ${W.mode==='sablon'?'checked':''}> Şablondan Gönderim Oluştur</label><label><input type="radio" name="mode" value="sabit" ${W.mode==='sabit'?'checked':''}> Sabit Metinli Gönderim Oluştur</label></div>
+  <select class="inp" id="tpl" aria-label="Şablon" ${W.mode==='sabit'?'disabled':''}><option value="">Şablon seçiniz</option>${Object.keys(TEMPLATES).map(k=>`<option ${k===W.tpl&&W.mode==='sablon'?'selected':''}>${k}</option>`).join('')}</select>
+  <p class="msg" id="tplErr" hidden>Devam etmek için bir şablon seçin.</p>
+  ${W.mode==='sablon'&&W.tpl?`<table class="p fade"><thead><tr><th scope="col" style="width:5%"><input type="checkbox" aria-label="Tümünü seç" id="ckAll" ${TEMPLATES[W.tpl].every((_,i)=>W.checked[i])?'checked':''}></th><th scope="col">Parametre</th><th scope="col">Zorunlu</th><th scope="col">Varsayılan Değer</th><th scope="col">Format</th><th scope="col">Sabit Parametre</th><th scope="col">Uzunluk</th></tr></thead><tbody>${rows}</tbody></table>`:''}
+  ${W.mode==='sabit'?`<label class="fld fade">Mesaj metni<textarea class="inp" id="fixed" maxlength="612" placeholder="Tüm alıcılara gönderilecek metni yazın">${esc(W.body)}</textarea></label><p class="msg" id="fixErr" hidden>Mesaj metni boş olamaz.</p><div style="margin-top:-8px;font:500 12px Inter;color:#6A7383" id="cnt">${W.body.length} / 612 karakter · ${Math.max(1,Math.ceil(W.body.length/153))} SMS</div>`:''}
+  </div></section>`;
+}
+function vWiz2(){
+  const ed=W.edit?'':'readonly';
+  return `<div class="ph-l">${crumb([['Anasayfa','#anasayfa'],['SMS','#sms'],['Yeni Bildirim Oluştur']])}<h1 style="font-size:26px;line-height:34px">Yeni Bildirim Oluştur</h1></div>
+  <div class="info" role="note"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true" style="flex-shrink:0;margin-top:1px"><circle cx="9" cy="9" r="7.5" stroke="#2752A9" stroke-width="1.5"/><path d="M9 8v4.5M9 5.5h.01" stroke="#2752A9" stroke-width="1.6" stroke-linecap="round"/></svg><p>${W.mode==='sablon'?`<b>${esc(W.tpl)}</b> şablonu seçildi. Mesaj içeriğini kontrol edin, operatörü ve gönderim zamanını belirleyin.`:'Sabit metinli gönderim oluşturuyorsunuz. Mesaj içeriğini kontrol edin, operatörü ve gönderim zamanını belirleyin.'}</p></div>
+  ${stepper(2)}
+  <section class="card sec fade"><h2 class="sm">Mesaj İçeriği <button class="ghost" type="button" id="editBtn">${W.edit?'Kaydet':'Düzenle'} <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M14.11 4.54a1.88 1.88 0 0 0-2.66-2.66l-8.89 8.9a1.33 1.33 0 0 0-.33.55l-.88 2.9a.33.33 0 0 0 .41.41l2.9-.88c.21-.06.4-.18.55-.33l8.9-8.89Z" stroke="#153678" stroke-width="1.8" stroke-linejoin="round"/></svg></button></h2>
+  <div class="b"><div class="g2"><label class="fld">Başlık<input class="inp" id="w-title" value="${esc(W.title)}" ${ed}></label><label class="fld">Açıklama<input class="inp" id="w-desc" value="${esc(W.desc)}" ${ed}></label><label class="fld" style="grid-column:1/-1">İçerik<textarea class="inp" id="w-body" ${ed}>${esc(W.body)}</textarea></label></div></div></section>
+  <section class="card sec"><h2 class="sm">Operatör Seçimi</h2><div class="b"><label class="fld">Operatör<select class="inp" id="w-op"><option value="">Seçiniz</option>${['Tüm operatörler','Turkcell','Vodafone','Türk Telekom'].map(o=>`<option ${o===W.op?'selected':''}>${o}</option>`).join('')}</select></label><p class="msg" id="opErr" hidden>Lütfen bir operatör seçin.</p></div></section>
+  <section class="card sec"><h2 class="sm">Tarih Seçimi</h2><div class="b"><div class="radios" role="radiogroup"><label><input type="radio" name="when" value="plan" ${W.when==='plan'?'checked':''}> Zamanlanmış Bildirim Planlama</label><label><input type="radio" name="when" value="now" ${W.when==='now'?'checked':''}> Hemen Gönder</label></div>
+  <div class="g2"><label class="fld">Tarih<input class="inp" type="date" id="w-date" value="${W.date}" min="2026-12-16" ${W.when==='now'?'disabled':''}></label><label class="fld">Saat<input class="inp" type="time" id="w-time" value="${W.time}" ${W.when==='now'?'disabled':''}></label></div><p class="msg" id="dtErr" hidden>Zamanlanmış gönderim için tarih ve saat seçin.</p></div></section>`;
+}
+function vStub(title,text){return `${crumb([['Anasayfa','#anasayfa'],[title]])}<h1 style="font-size:28px">${title}</h1><section class="card" style="padding:48px;text-align:center;color:#5F6B7E;font-size:15px;line-height:1.6"><p style="margin:0 0 16px">${text}</p><a class="btn lg" href="#sms" style="text-decoration:none">SMS kanalına git</a></section>`}
+
+/* ---------- router ---------- */
+const NAVKEY={'':'home','sms':'sms','yeni':'sms'};
+function render(){
+  const h=location.hash.slice(1),[a0,b]=h.split('-'),a=a0==='anasayfa'?'':a0;
+  document.querySelectorAll('[data-nav]').forEach(n=>n.classList.toggle('on',n.dataset.nav===(NAVKEY[a]??a)));
+  const v=$('#view'),f=$('#foot');f.innerHTML='';
+  if(a==='sms'){if(b&&'1234'.includes(b))S.tab=b;v.innerHTML=vSms()}
+  else if(a==='yeni'){
+    if(b==='2'&&!W.ready){location.replace('#yeni-1');return}
+    v.innerHTML=b==='2'?vWiz2():vWiz1();
+    f.innerHTML=`<div class="foot"><button class="btn lg gray" type="button" id="back">Geri</button><button class="btn lg" type="button" id="next" style="background:#2752A9">${b==='2'?'Gönderimi Oluştur':'İleri'}</button></div>`;
+  }
+  else if(a==='sablonlar')v.innerHTML=vStub('Şablonlar','Şablon yönetimi bu demoda yer almıyor. Gönderim akışında örnek şablonları seçebilirsiniz.');
+  else if(a==='raporlar')v.innerHTML=vStub('Raporlar','Raporlama ekranı bu demoda yer almıyor.');
+  else if(a==='edevlet')v.innerHTML=vStub('e-Devlet','e-Devlet kanalı ekranları bu demoda yer almıyor. SMS kanalı tam olarak çalışır durumdadır.');
+  else if(a==='dvd')v.innerHTML=vStub('Dijital Vergi Dairesi','Dijital Vergi Dairesi kanalı ekranları bu demoda yer almıyor. SMS kanalı tam olarak çalışır durumdadır.');
+  else if(a==='kilavuz'||a==='excel'||a==='destek')v.innerHTML=vStub({kilavuz:'Kılavuzlar ve yardım',excel:'Örnek Excel dosyaları',destek:'Destek talepleri'}[a],'Bu sayfa bu demoda yer almıyor.');
+  else v.innerHTML=vHome();
+  closePops();
+}
+window.addEventListener('hashchange',()=>{render();window.scrollTo(0,0)});
+
+/* ---------- events ---------- */
+$('#q').addEventListener('input',e=>{S.q=e.target.value.trim();Object.keys(S.page).forEach(k=>S.page[k]=1);const a=location.hash.slice(1).split('-')[0];if(a===''||a==='sms'){render();$('#q').focus()}});
+$('#q').addEventListener('keydown',e=>{if(e.key==='Enter'){const a=location.hash.slice(1).split('-')[0];if(a!=='sms'&&a!=='')location.hash='#sms'}});
+
+function findRow(tr){const t=S.tab,i=D[t].findIndex(r=>r.id===tr.dataset.id&&D[t].indexOf(r)>=0);return [t,i]}
+function flash(id){requestAnimationFrame(()=>{const r=document.querySelector(`#tbl tr[data-id="${id}"]`);if(r)r.classList.add('flash')})}
+$('#view').addEventListener('click',e=>{
+  const tab=e.target.closest('[data-tab]');if(tab){S.tab=tab.dataset.tab;history.replaceState(null,'','#sms-'+S.tab);render();return}
+  const pg=e.target.closest('[data-pg]');if(pg){S.page[S.tab]=+pg.dataset.pg;render();return}
+  const ab=e.target.closest('[data-a]');if(!ab)return;
+  const tr=ab.closest('tr');const [t,i]=findRow(tr);const r=D[t][i];const act=ab.dataset.a;
+  if(act==='menu'){const p=ab.nextElementSibling;const was=p.hidden;closePops();p.hidden=!was;e.stopPropagation();return}
+  closePops();
+  if(t==='1'&&act==='test'){ab.disabled=true;ab.textContent='Test Gönderiliyor…';setTimeout(()=>{D[1].splice(D[1].indexOf(r),1);D[2].unshift({id:r.id,status:'Onaya Hazır',err:0,total:20});toast(`${r.id} test gönderimi başarılı. Kayıt “Onay İşlemi Devam Eden” listesine taşındı.`);render()},1100);return}
+  if(act==='cancel'){modal('Gönderimi iptal et',`<p style="margin:0"><b>${r.id}</b> numaralı gönderimi iptal etmek istediğinize emin misiniz? Bu işlem geri alınamaz.</p>`,[{label:'Vazgeç',cls:'gray'},{label:'İptal Et',cls:'red',fn:()=>{D[t].splice(D[t].indexOf(r),1);D[4].unshift({id:r.id,rcpt:r.total||r.sent||12,date:'16.12.2026 - 16:30',status:'İptal Edildi'});toast(`${r.id} iptal edildi.`,'warn');render()}}]);return}
+  if(act==='approve'){r.status='1.Onaya Sunuldu';toast(`${r.id} onaya gönderildi.`);render();flash(r.id);return}
+  if(act==='schedule'){modal('Gönderim zamanı ekle',`<p style="margin:0">${r.id} numaralı gönderim için tarih ve saat seçin.</p><div class="g2"><label class="fld">Tarih<input class="inp" type="date" id="sd" min="2026-12-16" value="2026-12-17"></label><label class="fld">Saat<input class="inp" type="time" id="stm" value="10:00"></label></div>`,[{label:'Vazgeç',cls:'gray'},{label:'Kaydet',fn:()=>{const d=$('#sd').value,tm=$('#stm').value;if(!d||!tm)return false;const [y,m,dd]=d.split('-');r.when=`Planlandı: ${dd}.${m}.${y} ${tm}`;toast(`${r.id} için gönderim ${dd}.${m}.${y} ${tm} olarak planlandı.`);render();flash(r.id)}}]);return}
+  if(act==='send'){modal('Gönderimi başlat',`<p style="margin:0"><b>${r.id}</b> numaralı gönderim ${r.sent+r.wait} alıcıya şimdi gönderilecek. Onaylıyor musunuz?</p>`,[{label:'Vazgeç',cls:'gray'},{label:'Gönder',fn:()=>{D[3].splice(D[3].indexOf(r),1);D[4].unshift({id:r.id,rcpt:r.sent+r.wait,date:'16.12.2026 - 16:30',status:'Gönderim Tamamlandı'});S.sentMonth=(S.sentMonth||0)+1;toast(`${r.id} gönderildi. Kayıt “İşlemi Yapılan Son Bildirimler” listesine taşındı.`);render()}}]);return}
+  if(act==='detail'){modal('Gönderim detayı',`<dl class="dl"><dt>Gönderim adı</dt><dd>${r.id}</dd><dt>Kanal</dt><dd>SMS</dd><dt>Alıcı sayısı</dt><dd>${r.rcpt}</dd><dt>İşlem tarihi</dt><dd>${r.date}</dd><dt>Durum</dt><dd style="color:${/İptal/.test(r.status)?'#D0011B':'#0C8A63'}">${r.status}</dd><dt>Başarılı iletim</dt><dd>${/İptal/.test(r.status)?0:r.rcpt}</dd><dt>Hatalı iletim</dt><dd>0</dd></dl>`,[{label:'Kapat'}]);return}
+});
+$('#view').addEventListener('change',e=>{
+  const el=e.target;
+  if(el.id==='size'){S.size=+el.value;S.page[S.tab]=1;render();return}
+  if(el.name==='mode'){W.mode=el.value;render();return}
+  if(el.id==='tpl'){W.tpl=el.value;W.checked={};if(W.tpl)TEMPLATES[W.tpl].forEach((r,i)=>{if(r[1]==='Evet')W.checked[i]=true});render();return}
+  if(el.id==='ckAll'){TEMPLATES[W.tpl].forEach((_,i)=>W.checked[i]=el.checked);render();return}
+  if(el.dataset.ck!==undefined){W.checked[el.dataset.ck]=el.checked;return}
+  if(el.id==='w-op'){W.op=el.value;$('#opErr').hidden=true;el.classList.remove('bad');return}
+  if(el.name==='when'){W.when=el.value;render();return}
+  if(el.id==='w-date'||el.id==='w-time'){if(el.id==='w-date')W.date=el.value;else W.time=el.value;if(el.value)el.classList.remove('bad');if(W.date&&W.time)$('#dtErr').hidden=true}
+});
+$('#view').addEventListener('input',e=>{
+  const el=e.target;
+  if(el.id==='fixed'){W.body=el.value;$('#cnt').textContent=`${W.body.length} / 612 karakter · ${Math.max(1,Math.ceil(W.body.length/153))} SMS`;el.classList.remove('bad');$('#fixErr').hidden=true}
+  if(el.id==='w-title')W.title=el.value;if(el.id==='w-desc')W.desc=el.value;if(el.id==='w-body')W.body=el.value;
+});
+$('#view').addEventListener('click',e=>{if(e.target.closest('#editBtn')){W.edit=!W.edit;if(!W.edit)toast('Mesaj içeriği güncellendi.');render()}});
+$('#foot').addEventListener('click',e=>{
+  const b=location.hash.slice(1).split('-')[1];
+  if(e.target.closest('#back')){if(b==='2')location.hash='#yeni-1';else{history.length>1?history.back():location.hash='#sms'}return}
+  if(!e.target.closest('#next'))return;
+  if(b!=='2'){
+    if(W.mode==='sablon'&&!W.tpl){$('#tpl').classList.add('bad');$('#tplErr').hidden=false;$('#tpl').focus();return}
+    if(W.mode==='sabit'&&!W.body.trim()){$('#fixed').classList.add('bad');$('#fixErr').hidden=false;$('#fixed').focus();return}
+    if(W.mode==='sablon'){W.title=W.tpl;W.desc='Şablondan oluşturulan SMS gönderimi';W.body='Sayın {ad_soyad}, '+(W.tpl==='Vergi borcu hatırlatma'?'{vkn} numaralı hesabınıza ait {borc_tutari} TL vergi borcunuzun son ödeme tarihi {son_odeme}. Bilgi için {iletisim}.':W.tpl==='Beyanname dönemi duyurusu'?'{donem} dönemine ait {beyanname_turu} beyannamenizin son verilme günü {son_gun}.':'{tebligat_tarihi} tarihinde {tebligat_no} numaralı e-Tebligatınız bulunmaktadır. {link}')}
+    else{W.title=W.title||'Sabit metinli gönderim';W.desc=W.desc||'Tüm alıcılara aynı metin'}
+    W.ready=true;location.hash='#yeni-2';return
+  }
+  let ok=true;
+  if(!W.op){$('#w-op').classList.add('bad');$('#opErr').hidden=false;ok=false}
+  if(W.when==='plan'&&(!W.date||!W.time)){['#w-date','#w-time'].forEach(s=>{if(!$(s).value)$(s).classList.add('bad')});$('#dtErr').hidden=false;ok=false}
+  if(!ok)return;
+  const nid=String(202102250+(++S.seq));
+  const whenTxt=W.when==='now'?'hemen':W.date.split('-').reverse().join('.')+' '+W.time;
+  modal('Gönderim oluşturuldu',`<p style="margin:0"><b>${nid}</b> numaralı SMS gönderimi oluşturuldu ve <b>Onay Öncesi İşlemi Devam Eden</b> listesine eklendi.</p><dl class="dl"><dt>Başlık</dt><dd>${esc(W.title)}</dd><dt>Operatör</dt><dd>${esc(W.op)}</dd><dt>Gönderim zamanı</dt><dd>${esc(whenTxt)}</dd></dl>`,[{label:'Yeni gönderim',cls:'gray',fn:()=>{resetW();location.hash='#yeni-1';render()}},{label:'Listeye git',fn:()=>{resetW();S.tab='1';S.page[1]=1;location.hash='#sms-1';setTimeout(()=>flash(nid),60)}}]);
+  D[1].unshift({id:nid,code:'2026121601CZ4'+String(S.seq).padStart(7,'0'),status:'Teste Hazır'});
+  W.ready=false;
+});
+
+render();
+})();
+</script>
+</body>
+</html>

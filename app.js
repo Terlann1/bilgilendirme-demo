@@ -18,7 +18,7 @@
     Z = Math.min(1, document.documentElement.clientWidth / W);
     app.style.zoom = Z < 1 ? Z : '';
     const s = app.firstElementChild;
-    if (s) { setHeight(s, Math.max(+s.dataset.h0, Math.ceil(window.innerHeight / Z))); placeChrome(s); }
+    if (s) { const h = Math.max(+s.dataset.h0, Math.ceil(window.innerHeight / Z)); setHeight(s, h); app.style.height = h + 'px'; placeChrome(s); }
     if (ov.classList.contains('on')) sizeDialog();
   }
   // Ekranı pencere yüksekliğine uzat (kenar çubuğu ve alt çubuk alta otursun)
@@ -109,14 +109,13 @@
     closeMenu(); closeDialog();
     const html = await load(id);
     if (my !== token) return;
+    app.style.zoom = '';  // ölçümler ölçeksiz yapılsın
     app.innerHTML = html;
     const s = app.firstElementChild;
     s.dataset.h0 = D.meta[id].h;
-    common(s);
-    if (setup) setup(s);
-    align(s);
-    stickyBar(s);
-    pinChrome(s);
+    for (const step of [common, setup, align, stickyBar, pinChrome]) {
+      try { if (step) step(s); } catch (err) { console.error(err); }
+    }
     fit();
     window.scrollTo(0, 0);
     document.title = (title ? title + ' · ' : '') + 'Bilgilendirme Servisi';
@@ -134,7 +133,7 @@
   // Tüm sayfalarda breadcrumb ve başlık aynı noktada dursun (sihirbaz ekranlarındaki konum esas)
   const ALIGN = { left: 366, right: 1870, crumb: 111, title: 140 };
   function pad(el, side, d) {
-    if (!d) return;
+    if (!d || !isFinite(d) || Math.abs(d) > 120) return;  // anormal ölçüm: dokunma
     const cs = getComputedStyle(el);
     el.style['padding' + side] = (parseFloat(cs['padding' + side]) + d) + 'px';
   }
@@ -167,7 +166,7 @@
       pad(content, 'Top', ALIGN.crumb - off(crumbRow, s).y);
       const col = title.parentElement && up(title, x => x.parentElement === crumbRow.parentElement, 4);
       const gapNow = off(title, s).y - ALIGN.title;
-      if (gapNow && crumbRow.parentElement) {
+      if (gapNow && Math.abs(gapNow) < 40 && crumbRow.parentElement) {
         const g = parseFloat(getComputedStyle(crumbRow.parentElement).rowGap) || 0;
         crumbRow.parentElement.style.rowGap = (g - gapNow) + 'px';
       }

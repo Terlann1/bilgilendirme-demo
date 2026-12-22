@@ -986,6 +986,12 @@ textarea.dt-in{height:auto;min-height:150px;padding:14px 16px;line-height:24px;w
 
   // ---------- anasayfa ----------
   function home(s) {
+    // Son işlemler tablosundaki kanal ikonları: SMS satırlarında Figma'da farklı/bozuk ikonlar var, hepsi aynı kutulu ikonu kullansın
+    const smsTile = N(s, 'Heading 3').filter(h => txt(h) === 'SMS').map(h => h.previousElementSibling).find(i => i && i.dataset.n === 'Frame 1000003679');
+    if (smsTile) N(s, 'Heading 3').filter(h => txt(h) === 'SMS').forEach(h => {
+      const ic = h.previousElementSibling;
+      if (ic && ic !== smsTile && ic.dataset.n === 'Icon') { const c = smsTile.cloneNode(true); c.style.cssText = ic.style.cssText; ic.replaceWith(c); }
+    });
     const cards = N(s, 'Section');
     T(s, 'Kanala git').forEach((e, i) => {
       const sec = up(e, x => x.dataset && x.dataset.n === 'Section');

@@ -170,7 +170,21 @@
         const g = parseFloat(getComputedStyle(crumbRow.parentElement).rowGap) || 0;
         crumbRow.parentElement.style.rowGap = (g - gapNow) + 'px';
       }
-    } else pad(content, 'Top', ALIGN.title - off(title, s).y);
+    } else pad(content, 'Top', ALIGN.crumb - off(title, s).y);  // breadcrumb'sız sayfada başlık breadcrumb hizasında
+    fitInside(content);
+  }
+  // İçerik alanı daralınca, Figma'da sabit genişlikli kalan öğeleri bulundukları alana sığdır
+  function fitInside(root) {
+    for (const el of $$(root, '.b')) {
+      if (el.offsetWidth < 400 || getComputedStyle(el).display === 'flex') continue;
+      const kids = [...el.children].filter(c => c.classList.contains('b') && c.style.position === 'absolute');
+      if (!kids.length) continue;
+      const maxR = Math.max(...kids.map(c => c.offsetLeft + c.offsetWidth));
+      const w = el.clientWidth;
+      if (maxR <= w + 0.5 || maxR - w > 120) continue;
+      const f = w / maxR;
+      kids.forEach(c => { c.style.left = (c.offsetLeft * f) + 'px'; c.style.width = (c.offsetWidth * f) + 'px'; });
+    }
   }
 
   // Sihirbazdaki alt çubuk (Geri / İleri / Kaydet) her zaman ekranın altında kalsın
@@ -255,6 +269,7 @@
         on(btn, () => toggleMenu(s, rb, row, t), 'İşlem menüsü');
         btn.setAttribute('aria-haspopup', 'menu');
       });
+      applyRows(s, key);
     }, 'SMS Kanalı');
   }
   function toggleMenu(s, rb, row, t) {
@@ -271,9 +286,49 @@
     el.style.top = (p.y + m.dy) + 'px';
     el.dataset.row = row;
     el.setAttribute('role', 'menu');
-    $$(el, '[data-n="<MenuItem>"]').forEach(it => { it.setAttribute('role', 'menuitem'); on(it, closeMenu, txt(it)); });
+    $$(el, '[data-n="<MenuItem>"]').forEach(it => { on(it, () => { closeMenu(); menuAction(txt(it), s, rb, row); }, txt(it)); it.setAttribute('role', 'menuitem'); });
     s.appendChild(el);
     openMenu = el;
+  }
+  // İşlem menüsü seçenekleri: tasarımdaki durumlara geçiş
+  const ROWSTATE = JSON.parse(sessionStorage.getItem('rows') || '{}');
+  const NEXT = {
+    'İptal Et': () => ['İptal Edildi', 'red'],
+    'Test Gönderimini Başlat': () => ['Test Gönderildi'],
+    'Gönder': () => ['Gönderiliyor'],
+    'Onaya Gönder': () => ['1. Onaya Sunuldu'],
+    'Tekrar Dene': tabKey => [tabKey === 'gonderim' ? 'Gönderiliyor' : 'Kaydedildi']
+  };
+  function statusCell(s, rb) {
+    const row = rb.parentElement, head = N(s, 'TİTLE')[0];
+    if (!row || !head) return null;
+    const cols = [...head.children], i = cols.findIndex(c => txt(c) === 'Durum');
+    const cell = row.children[i];
+    return cell ? $$(cell, '.t')[0] : null;
+  }
+  function colors(s) {
+    const ts = $$(N(s, 'Data-Grid')[0] || s, '.t');
+    const red = ts.find(t => { const m = getComputedStyle(t).color.match(/\d+/g); return m && +m[0] > 180 && +m[1] < 90; });
+    const normal = ts.find(t => /^(Kaydedildi|Gönderime Hazır|Onaya Hazır|Gönderim Tamamlandı|Test Gönderildi)$/.test(txt(t)));
+    return { red: red ? getComputedStyle(red).color : '#d92d20', normal: normal ? getComputedStyle(normal).color : '#121a2b' };
+  }
+  function setStatus(s, rb, text, tone) {
+    const t = statusCell(s, rb); if (!t) return;
+    t.textContent = text; t.style.color = colors(s)[tone === 'red' ? 'red' : 'normal'];
+  }
+  function menuAction(label, s, rb, row) {
+    const tabKey = (location.hash.split('/')[2] || '');
+    if (label === 'Mesaj Detayı') return openDialog();
+    if (label === 'Düzenle' || label === 'Gönderim Zamanı Ekle') { resetWizard(); S.sel = true; save(); return go('#/yeni/2'); }
+    const f = NEXT[label]; if (!f) return;
+    const [text, tone] = f(tabKey);
+    setStatus(s, rb, text, tone);
+    (ROWSTATE[tabKey] = ROWSTATE[tabKey] || {})[row] = [text, tone || ''];
+    sessionStorage.setItem('rows', JSON.stringify(ROWSTATE));
+  }
+  function applyRows(s, tabKey) {
+    const st = ROWSTATE[tabKey] || {};
+    for (const row in st) { const rb = N(s, 'R' + row + 'Buttons')[0]; if (rb) setStatus(s, rb, st[row][0], st[row][1]); }
   }
   document.addEventListener('click', e => { if (openMenu && !openMenu.contains(e.target)) closeMenu(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenu(); closeDialog(); } });

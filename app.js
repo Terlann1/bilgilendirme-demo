@@ -86,7 +86,7 @@
   }, JSON.parse(sessionStorage.getItem('wiz') || '{}'));
   const save = () => sessionStorage.setItem('wiz', JSON.stringify(S));
   function resetWizard() {
-    Object.assign(S, { mode: 'sablon', sel: false, up3: 'empty', up4: 'empty', baslik: null, aciklama: null, icerik: null, operator: null, tarih: null, saat: null });
+    Object.assign(S, { mode: 'sablon', sel: false, up3: 'empty', up4: 'empty', src3: 0, src4: 0, baslik: null, aciklama: null, icerik: null, operator: null, tarih: null, saat: null });
     save();
   }
 
@@ -293,7 +293,7 @@
   // İşlem menüsü seçenekleri: tasarımdaki durumlara geçiş
   const ROWSTATE = JSON.parse(sessionStorage.getItem('rows') || '{}');
   const NEXT = {
-    'İptal Et': () => ['İptal Edildi', 'red'],
+    'İptal Et': () => ['İptal Edildi', 'remove'],
     'Test Gönderimini Başlat': () => ['Test Gönderildi'],
     'Gönder': () => ['Gönderiliyor'],
     'Onaya Gönder': () => ['1. Onaya Sunuldu'],
@@ -313,6 +313,7 @@
     return { red: red ? getComputedStyle(red).color : '#d92d20', normal: normal ? getComputedStyle(normal).color : '#121a2b' };
   }
   function setStatus(s, rb, text, tone) {
+    if (tone === 'remove') { rb.parentElement.style.display = 'none'; return; }
     const t = statusCell(s, rb); if (!t) return;
     t.textContent = text; t.style.color = colors(s)[tone === 'red' ? 'red' : 'normal'];
   }
@@ -327,6 +328,8 @@
     sessionStorage.setItem('rows', JSON.stringify(ROWSTATE));
   }
   function applyRows(s, tabKey) {
+    // İptal edilen işlemler listelenmez
+    N(s, /^R\d+Buttons$/).forEach(rb => { const t = statusCell(s, rb); if (t && /^İptal Edildi$/.test(txt(t))) rb.parentElement.style.display = 'none'; });
     const st = ROWSTATE[tabKey] || {};
     for (const row in st) { const rb = N(s, 'R' + row + 'Buttons')[0]; if (rb) setStatus(s, rb, st[row][0], st[row][1]); }
   }
@@ -473,6 +476,9 @@
 
   function uploadStep(s, step) {
     const k = step === 3 ? 'up3' : 'up4';
+    const SRC = ['Excel Dosyası', 'DWH Tablosu', 'Postgre Tablosu'];
+    N(s, 'Özet · Alıcılar').forEach(card => T(card, 'Excel Dosyası').forEach(x => { x.textContent = SRC[S.src3 || 0]; }));
+    N(s, 'Özet · Test Grubu').forEach(card => T(card, 'Excel Dosyası').forEach(x => { x.textContent = SRC[S.src4 || 0]; }));
     if (S[k] === 'done') {
       // dosya kartındaki Değiştir / kaldır
       N(s, 'Dosya').filter(c => !up(c, x => /^Bildirim Özeti/.test(x.dataset && x.dataset.n || ''), 6)).forEach(card => {
@@ -482,6 +488,7 @@
       });
       return;
     }
+    sourceTabs(s, step);
     const prog = N(s, 'Kontrol durumu')[0];
     const zone = N(s, 'Yükleme alanı')[0];
     if (prog) prog.style.display = 'none';
@@ -505,6 +512,34 @@
     on(zone, start, 'Excel dosyası seç');
     zone.addEventListener('dragover', e => { e.preventDefault(); });
     zone.addEventListener('drop', e => { e.preventDefault(); start(); });
+  }
+
+  // Alıcı / test kaynağı sekmeleri: Excel Dosyası, DWH Tablosu, Postgre Tablosu
+  function sourceTabs(s, step) {
+    const key = step === 3 ? 'src3' : 'src4';
+    const box = N(s, 'Sekmeler')[0]; if (!box) return;
+    const tabs = [...box.children].filter(c => c.dataset.n === 'Sekme');
+    if (tabs.length < 2) return;
+    const look = t => {
+      const cs = getComputedStyle(t), tx = $$(t, '.t')[0], st = t.querySelector('[stroke]:not([stroke="none"])');
+      return { bg: cs.background, sh: cs.boxShadow, color: tx && getComputedStyle(tx).color, weight: tx && getComputedStyle(tx).fontWeight, stroke: st && st.getAttribute('stroke') };
+    };
+    const on_ = look(tabs[0]), off_ = look(tabs[1]);
+    const paint = (t, L) => {
+      t.style.background = L.bg; t.style.boxShadow = L.sh;
+      $$(t, '.t').forEach(x => { x.style.color = L.color; x.style.fontWeight = L.weight; });
+      if (L.stroke) t.querySelectorAll('[stroke]:not([stroke="none"])').forEach(p => p.setAttribute('stroke', L.stroke));
+    };
+    const label = t => txt($$(t, '.t')[0]);
+    const summary = name => N(s, step === 3 ? 'Özet · Alıcılar' : 'Özet · Test Grubu').forEach(card =>
+      T(card, /^(Excel Dosyası|DWH Tablosu|Postgre Tablosu)$/).forEach(x => { x.textContent = name; }));
+    const select = i => {
+      tabs.forEach((t, j) => { paint(t, j === i ? on_ : off_); t.setAttribute('aria-selected', j === i); });
+      S[key] = i; save(); summary(label(tabs[i]));
+    };
+    box.setAttribute('role', 'tablist');
+    tabs.forEach((t, i) => { on(t, () => select(i), label(t)); t.setAttribute('role', 'tab'); });
+    select(S[key] || 0);
   }
 
   // ---------- şablon detay penceresi ----------

@@ -799,6 +799,17 @@ textarea.dt-in{height:auto;min-height:150px;padding:14px 16px;line-height:24px;w
     p.appendChild(body);
     Object.assign(p.style, { overflowY: 'hidden', overflow: 'hidden' });
     p.dataset.sticky = '1';
+    // Sayfa boyu Figma çerçevesine göre değil içeriğe göre: kısa adımda gereksiz sayfa kaydırması olmasın
+    const ctn = N(s, 'Content')[0];
+    if (ctn && /px/.test(ctn.style.height)) Object.assign(ctn.style, { height: 'auto', flex: '1 0 auto' });   // Figma'daki sabit içerik yüksekliği sayfayı uzatmasın
+    const cols = [...g.children].filter(c => c !== p && c.style.position !== 'absolute');
+    const parts = () => cols.flatMap(c => c.children.length ? [...c.children] : [c]);
+    regrow(s, parts());
+    if (window.ResizeObserver) {
+      let raf = 0;
+      const ro = new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (!s.isConnected) { ro.disconnect(); return; } const before = s.dataset.h0; regrow(s, parts()); if (s.dataset.h0 !== before) fit(); }); });
+      cols.forEach(c => { ro.observe(c); [...c.children].forEach(x => ro.observe(x)); });
+    }
     if (!document.getElementById('sum-css')) {
       const st = document.createElement('style'); st.id = 'sum-css';
       st.textContent = '.sum-scroll::-webkit-scrollbar{width:6px}.sum-scroll::-webkit-scrollbar-track{background:transparent}.sum-scroll::-webkit-scrollbar-thumb{background:#c9d4e6;border-radius:3px}.sum-scroll::-webkit-scrollbar-thumb:hover{background:#a9b8d2}@supports (-moz-appearance:none){.sum-scroll{scrollbar-width:thin;scrollbar-color:#c9d4e6 transparent}}';
@@ -822,7 +833,8 @@ textarea.dt-in{height:auto;min-height:150px;padding:14px 16px;line-height:24px;w
     const k = p.offsetHeight ? r.height / p.offsetHeight : Z;   // tarayıcıdan bağımsız ölçek
     const top0 = p.parentElement.getBoundingClientRect().top + window.scrollY;   // panelin kaymadan önceki yeri
     const barH = bar ? bar.getBoundingClientRect().height : 0;
-    const avail = Math.floor((window.innerHeight - barH - top0) / k) - 24;
+    const ct = N(s, 'Content')[0], padB = ct ? parseFloat(getComputedStyle(ct).paddingBottom) || 0 : 0;
+    const avail = Math.floor((window.innerHeight - barH - top0) / k - Math.max(24, padB + 2));   // içerik alt boşluğu dahil ekrana sığsın
     const h = Math.max(240, avail) + 'px';
     if (p.style.maxHeight !== h) p.style.maxHeight = h;
   }

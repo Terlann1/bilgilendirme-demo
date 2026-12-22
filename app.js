@@ -384,6 +384,7 @@
     el.dataset.row = row;
     el.setAttribute('role', 'menu');
     ensureRetry(el);
+    el.style.height = 'auto';  // eklenen seçeneklerle menü büyüsün, kesilmesin
     const isErr = isError(s, rb);
     $$(el, '[data-n="<MenuItem>"]').forEach(it => {
       const label = txt(it);

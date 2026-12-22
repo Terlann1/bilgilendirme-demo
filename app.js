@@ -127,6 +127,7 @@
     const h = location.hash.replace(/^#\/?/, '');
     const [a, b] = h.split('/');
     if (a === 'sms') return tab(b || '');
+    if (a === 'yeni' && b === 'tamam') return success();
     if (a === 'yeni') return wizard(+b || 1);
     return show('2102_13519', home, 'Anasayfa');
   }
@@ -144,7 +145,8 @@
     if (!content) return;
     // Üst çubuğun arkasında kalan kopya başlıkları kaldır
     [...content.children].filter(c => c.dataset.n === 'Başlık' && off(c, s).y + c.offsetHeight <= 92).forEach(c => { c.style.display = 'none'; });
-    const head = [...content.children].find(c => c.dataset.n === 'Başlık' && c.style.display !== 'none');
+    let head = [...content.children].find(c => c.dataset.n === 'Başlık' && c.style.display !== 'none');
+    if (!head && content.firstElementChild) head = kid(content.firstElementChild, 'Başlık');
     let crumbRow = null, title = null;
     if (head) {
       const col = N(head, 'Frame 14745')[0] || head;
@@ -264,6 +266,7 @@
   function tab(key) {
     const t = TABS[key] || TABS[''];
     show(t.base, s => {
+      if (!key) addSavedRows(s);
       for (const name in TAB_TEXT) T(s, name).forEach(e => on(host(e), () => go('#/sms' + (TAB_TEXT[name] ? '/' + TAB_TEXT[name] : '')), name));
       N(s, /^R\d+Buttons$/).forEach(rb => {
         const row = +/^R(\d+)/.exec(rb.dataset.n)[1];
@@ -361,6 +364,32 @@
   document.addEventListener('click', e => { if (openMenu && !openMenu.contains(e.target)) closeMenu(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenu(); closeDialog(); } });
 
+  // ---------- kayıt başarılı ----------
+  const SAVED = [];
+  function success() {
+    show('2113_1496', s => {
+      T(s, 'Yeni Bildirim Oluştur').map(e => up(e, x => /^Button - /.test(x.dataset && x.dataset.n || ''), 3)).filter(Boolean)
+        .forEach(b => on(b, () => { resetWizard(); go('#/yeni/1'); }, 'Yeni Bildirim Oluştur'));
+      T(s, 'Gönderimlere Dön').map(e => up(e, x => /^Button - /.test(x.dataset && x.dataset.n || ''), 3)).filter(Boolean)
+        .forEach(b => on(b, () => go('#/sms'), 'Gönderimlere Dön'));
+    }, 'İşlem başarılı');
+  }
+  // Kaydedilen bildirimler Onay Öncesi listesinin başında "Kaydedildi" olarak görünür
+  function addSavedRows(s) {
+    if (!SAVED.length) return;
+    const rows = N(s, /^R\d+Buttons$/).map(rb => rb.parentElement);
+    const model = rows.find(r => /Kaydedildi/.test(r.textContent)) || rows[rows.length - 1];
+    if (!model) return;
+    SAVED.slice().reverse().forEach(name => {
+      const row = model.cloneNode(true);
+      $$(row, '[data-wired]').forEach(e => e.removeAttribute('data-wired'));
+      const nameCell = row.children[0] && $$(row.children[0], '.t')[0];
+      if (nameCell) nameCell.textContent = name;
+      row.dataset.saved = '1';
+      rows[0].before(row);
+    });
+  }
+
   // ---------- yeni bildirim sihirbazı ----------
   function wizard(step) {
     if (step > 1 && !(S.mode === 'sabit' || S.sel)) step = 1;
@@ -372,7 +401,7 @@
     else id = S.up4 === 'done' ? P[4] : P['4c'];
     S.reached = Math.max(S.reached || 1, step); save();
     const R = REF[S.mode];
-    const need = new Set([R.stepDone, R.stepWait, ...R.stepCur, ...Object.values(R.cards).flatMap(o => Object.values(o))]);
+    const need = new Set([R.stepDone, R.stepDone4, R.stepWait, ...R.stepCur, ...Object.values(R.cards).flatMap(o => Object.values(o))]);
     Promise.all([...need].map(load)).then(htmls => {
       const docs = {}; [...need].forEach((id, i) => { const t = document.createElement('template'); t.innerHTML = htmls[i]; docs[id] = t.content; });
       show(id, s => { rebuildProgress(s, step, docs); wizSetup(s, step); }, 'Yeni Bildirim Oluştur');
@@ -388,7 +417,7 @@
         'Özet · Alıcılar': { wait: '2102_4184', curC: '2102_7433', curD: '2102_7817', done: '2102_8815' },
         'Özet · Test Grubu': { wait: '2102_4184', curC: '2102_8429', curD: '2102_8815' }
       },
-      stepDone: '2102_8815', stepWait: '2102_4184', stepCur: ['2102_4184', '2102_6416', '2102_7433', '2102_8815']
+      stepDone: '2102_8815', stepDone4: '2113_1496', stepWait: '2102_4184', stepCur: ['2102_4184', '2102_6416', '2102_7433', '2102_8815']
     },
     sabit: {
       cards: {
@@ -397,7 +426,7 @@
         'Özet · Alıcılar': { wait: '2102_7105', curC: '2102_9845', curD: '2102_10224', done: '2102_11217' },
         'Özet · Test Grubu': { wait: '2102_7105', curC: '2102_10836', curD: '2102_11217' }
       },
-      stepDone: '2102_11217', stepWait: '2102_7105', stepCur: ['2102_7105', '2102_9429', '2102_9845', '2102_11217']
+      stepDone: '2102_11217', stepDone4: '2113_1496', stepWait: '2102_7105', stepCur: ['2102_7105', '2102_9429', '2102_9845', '2102_11217']
     }
   };
   function completed(k) {
@@ -439,10 +468,7 @@
       let node;
       if (k === step) node = srcItem(R.stepCur[k - 1], idx);
       else if (completed(k)) {
-        node = srcItem(R.stepDone, Math.min(idx, 4));
-        if (node && k === 4) { // 4. adımın tamamlandı hali tasarımda yok: 3. adımınkinden türet
-          const ts = $$(node, '.t'); if (ts[0]) ts[0].textContent = '4'; if (ts[1]) ts[1].textContent = 'Test';
-        }
+        node = k === 4 ? srcItem(R.stepDone4, idx) : srcItem(R.stepDone, idx);
       } else node = srcItem(R.stepWait, k === 1 ? 0 : idx);
       if (node && items[idx]) items[idx].replaceWith(node);
       if (k < 4 && items[idx + 1]) {
@@ -461,7 +487,10 @@
     const blocked = (step === 3 && S.up3 !== 'done') || (step === 4 && S.up4 !== 'done');
     if (blocked) { next.setAttribute('aria-disabled', 'true'); return; }
     on(next, () => {
-      if (isSave) { resetWizard(); go('#/sms'); return; }
+      if (isSave) {
+        SAVED.unshift(S.baslik != null ? S.baslik : DEF[S.mode].baslik);
+        resetWizard(); go('#/yeni/tamam'); return;
+      }
       if (step === 1 && S.mode === 'sablon' && !S.sel) { S.sel = true; save(); wizard(1); return; }
       go('#/yeni/' + (step + 1));
     }, isSave ? 'Kaydet' : 'İleri');

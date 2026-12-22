@@ -228,9 +228,10 @@
     const p = s.querySelector('[data-sticky]'); if (!p) return;
     const bar = N(s, 'Sayfa alt çubuğu')[0];
     // Panel nerede durursa dursun (sayfa en üstteyken daha aşağıda) alt çubuğun üstünde bitsin
-    const top = p.getBoundingClientRect().top;
+    const r = p.getBoundingClientRect();
+    const k = p.offsetHeight ? r.height / p.offsetHeight : Z;   // tarayıcıdan bağımsız ölçek
     const barTop = bar ? bar.getBoundingClientRect().top : window.innerHeight;
-    const avail = Math.floor((barTop - top) / Z) - 24;
+    const avail = Math.floor((Math.min(barTop, window.innerHeight) - r.top) / k) - 24;
     const h = Math.max(240, avail) + 'px';
     if (p.style.maxHeight !== h) p.style.maxHeight = h;
   }

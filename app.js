@@ -384,8 +384,8 @@
     el.style.top = (p.y + m.dy) + 'px';
     el.dataset.row = row;
     el.setAttribute('role', 'menu');
-    const firstTab = !(location.hash.split('/')[2] || '');
-    if (firstTab) ensureRetry(el);
+    const retryTab = ['', 'gonderim'].includes(location.hash.split('/')[2] || '');
+    if (retryTab) ensureRetry(el);
     else $$(el, '[data-n="<MenuItem>"]').filter(i => txt(i) === 'Tekrar Dene').forEach(i => i.remove());
     el.style.height = 'auto';  // eklenen seçeneklerle menü büyüsün, kesilmesin
     const isErr = isError(s, rb);

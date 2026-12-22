@@ -1,0 +1,412 @@
+/* Bilgilendirme Servisi — tıklanabilir prototip
+   Ekranlar Figma'dan birebir üretildi (s/*.html); bu dosya akışı ve etkileşimleri bağlar. */
+(function () {
+  'use strict';
+  const D = window.DATA;
+  const app = document.getElementById('app');
+  const ov = document.getElementById('ov');
+  const W = 1920;
+  let Z = 1;
+
+  // ---------- ekran yükleme ----------
+  const cache = {};
+  function load(id) {
+    if (!cache[id]) cache[id] = fetch('s/' + id + '.html').then(r => { if (!r.ok) throw new Error(id); return r.text(); });
+    return cache[id];
+  }
+  function fit() {
+    Z = Math.min(1, window.innerWidth / W);
+    app.style.transform = Z < 1 ? `scale(${Z})` : '';
+    app.style.marginLeft = Z < 1 ? '0' : Math.max(0, (window.innerWidth - W) / 2) + 'px';
+    const s = app.firstElementChild;
+    if (s) {
+      const need = Math.max(+s.dataset.h0, Math.ceil(window.innerHeight / Z));
+      setHeight(s, need);
+      document.body.style.height = Math.ceil(need * Z) + 'px';
+    }
+    if (ov.classList.contains('on')) sizeDialog();
+  }
+  // Ekranı pencere yüksekliğine uzat (kenar çubuğu ve alt çubuk alta otursun)
+  function setHeight(s, h) {
+    s.style.height = h + 'px';
+    const top = kid(s, 'Frame 14747');
+    if (!top) return;
+    if (top.style.height) top.style.height = h + 'px';
+    for (const c of top.children) {
+      if (/^Sidebar/.test(c.dataset.n || '')) c.style.height = h + 'px';
+      if (c.dataset.n === 'Main' && /flex-direction:column/.test(c.getAttribute('style')) && /(^|;)height:/.test(c.getAttribute('style'))) c.style.height = h + 'px';
+    }
+  }
+  const kid = (el, n) => [...el.children].find(c => c.dataset.n === n);
+
+  // ---------- yardımcılar ----------
+  const $$ = (root, sel) => [...root.querySelectorAll(sel)];
+  const txt = el => el.textContent.trim();
+  const T = (root, s) => $$(root, '.t').filter(e => (s instanceof RegExp ? s.test(txt(e)) : txt(e) === s));
+  const N = (root, n) => $$(root, '[data-n]').filter(e => (n instanceof RegExp ? n.test(e.dataset.n) : e.dataset.n === n));
+  function up(el, test, max = 8) {
+    for (let i = 0; el && i < max; i++, el = el.parentElement) if (test(el)) return el;
+    return null;
+  }
+  // Metnin tıklanabilir kabını bul (buton/link/sekme çerçevesi)
+  const CLICK = /Button|Buton|CTA|Link|Nav ·|Sekme|Tab|_Card_Heading|Single_Button|Frame 100000343[0-9]|Frame 100000344[0-9]|Kanala|Düzenle|Değiştir|Kapat|Option|Radio|Frame 1475[45]/i;
+  function host(el) {
+    return up(el.parentElement, e => e.classList && e.classList.contains('b') && CLICK.test(e.dataset.n || ''), 5) || el;
+  }
+  function on(el, fn, label) {
+    if (!el || el.dataset.wired) return;
+    el.dataset.wired = '1';
+    el.classList.add('go');
+    if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
+    el.setAttribute('role', 'button');
+    if (label) el.setAttribute('aria-label', label);
+    el.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); fn(e); });
+    el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(e); } });
+  }
+  const onText = (root, s, fn, i) => { const a = T(root, s); (i === undefined ? a : [a[i]]).forEach(e => e && on(host(e), fn, txt(e))); };
+  const go = h => { if (location.hash === h) route(); else location.hash = h; };
+  function off(el, root) { let x = 0, y = 0; while (el && el !== root) { x += el.offsetLeft; y += el.offsetTop; el = el.offsetParent; } return { x, y }; }
+
+  // Düzenlenebilir alan: metin düğümünü aynı stilde <input>/<textarea> ile değiştir
+  function editable(el, opt = {}) {
+    if (!el) return null;
+    const f = document.createElement(opt.area ? 'textarea' : 'input');
+    f.className = 'ed';
+    f.setAttribute('style', el.getAttribute('style'));
+    const cs = getComputedStyle(el);
+    f.style.color = cs.color; f.style.font = cs.font; f.style.lineHeight = cs.lineHeight; f.style.letterSpacing = cs.letterSpacing;
+    if (opt.area) { f.style.alignSelf = 'stretch'; f.style.height = 'auto'; f.style.whiteSpace = 'pre-wrap'; }
+    else f.style.height = el.offsetHeight + 'px';
+    if (opt.placeholder) f.placeholder = txt(el); else f.value = el.textContent;
+    f.setAttribute('aria-label', opt.label || txt(el));
+    el.replaceWith(f);
+    return f;
+  }
+
+  // ---------- durum ----------
+  const S = Object.assign({
+    mode: 'sablon', sel: false,
+    up3: 'empty', up4: 'empty',
+    baslik: null, aciklama: null, icerik: null, operator: null, tarih: null, saat: null
+  }, JSON.parse(sessionStorage.getItem('wiz') || '{}'));
+  const save = () => sessionStorage.setItem('wiz', JSON.stringify(S));
+  function resetWizard() {
+    Object.assign(S, { mode: 'sablon', sel: false, up3: 'empty', up4: 'empty', baslik: null, aciklama: null, icerik: null, operator: null, tarih: null, saat: null });
+    save();
+  }
+
+  const WIZ = {
+    sablon: { 1: '2102_4184', '1o': '2102_4506', 2: '2102_6416', '3c': '2102_7433', 3: '2102_7817', '4c': '2102_8429', 4: '2102_8815' },
+    sabit: { 1: '2102_7105', 2: '2102_9429', '3c': '2102_9845', 3: '2102_10224', '4c': '2102_10836', 4: '2102_11217' }
+  };
+  const TABS = {
+    '': { base: '2102_12368', menus: [['2102_12368', [1]], ['2102_12679', '*']] },
+    onay: { base: '2102_13246', menus: [['2102_13246', '*']] },
+    gonderim: { base: '2102_11832', menus: [['2102_11832', [1]], ['2102_12096', '*']] },
+    son: { base: '2102_12990', menus: [['2102_12990', '*']] }
+  };
+  const TAB_TEXT = { 'Onay Öncesi İşlemi Devam Eden': '', 'Onay İşlemi Devam Eden': 'onay', 'Gönderim İşlemi Devam Eden': 'gonderim', 'İşlemi Yapılan Son Bildirimler': 'son' };
+
+  // ---------- yönlendirme ----------
+  let token = 0;
+  async function show(id, setup, title) {
+    const my = ++token;
+    closeMenu(); closeDialog();
+    const html = await load(id);
+    if (my !== token) return;
+    app.innerHTML = html;
+    const s = app.firstElementChild;
+    s.dataset.h0 = D.meta[id].h;
+    common(s);
+    if (setup) setup(s);
+    fit();
+    window.scrollTo(0, 0);
+    document.title = (title ? title + ' · ' : '') + 'Bilgilendirme Servisi';
+  }
+
+  function route() {
+    const h = location.hash.replace(/^#\/?/, '');
+    const [a, b] = h.split('/');
+    if (a === 'sms') return tab(b || '');
+    if (a === 'yeni') return wizard(+b || 1);
+    return show('2102_13519', home, 'Anasayfa');
+  }
+
+  // ---------- ortak kabuk ----------
+  function common(s) {
+    // kenar çubuğu
+    N(s, /^Nav · /).forEach(n => {
+      const t = txt(n);
+      if (t === 'Anasayfa') on(n, () => go('#/'), 'Anasayfa');
+      if (t === 'SMS') on(n, () => go('#/sms'), 'SMS');
+    });
+    // üst çubuk
+    newButtons(s);
+    const q = T(s, 'Gönderim, şablon veya ID ara')[0];
+    if (q) editable(q, { placeholder: true, label: 'Gönderim, şablon veya ID ara' });
+    // içerik başlığındaki gezinti yolu
+    N(s, 'Başlık').forEach(b => {
+      T(b, 'Anasayfa').forEach(e => on(e, () => go('#/'), 'Anasayfa'));
+      const sms = T(b, 'SMS').find(e => e.offsetHeight < 24);
+      if (sms) on(sms, () => go('#/sms'), 'SMS');
+    });
+  }
+
+  function newButtons(s) {
+    T(s, /^Yeni [gG]önderim( Oluştur)?$/).forEach(e => {
+      const b = up(e, x => x.dataset && x.dataset.n === 'CTA · Yeni gönderim', 4);
+      if (b) on(b, () => { resetWizard(); go('#/yeni/1'); }, 'Yeni gönderim');
+    });
+  }
+
+  // ---------- anasayfa ----------
+  function home(s) {
+    const cards = N(s, 'Section');
+    T(s, 'Kanala git').forEach((e, i) => {
+      const sec = up(e, x => x.dataset && x.dataset.n === 'Section');
+      const isSms = !sec || sec === cards[0];
+      if (isSms) on(host(e), () => go('#/sms'), 'SMS kanalına git');
+    });
+  }
+
+  // ---------- SMS kanalı ----------
+  let openMenu = null;
+  function closeMenu() { if (openMenu) { openMenu.remove(); openMenu = null; } }
+  function tab(key) {
+    const t = TABS[key] || TABS[''];
+    show(t.base, s => {
+      for (const name in TAB_TEXT) T(s, name).forEach(e => on(host(e), () => go('#/sms' + (TAB_TEXT[name] ? '/' + TAB_TEXT[name] : '')), name));
+      N(s, /^R\d+Buttons$/).forEach(rb => {
+        const row = +/^R(\d+)/.exec(rb.dataset.n)[1];
+        const btn = N(rb, 'Single_Button')[0] || rb;
+        on(btn, () => toggleMenu(s, rb, row, t), 'İşlem menüsü');
+        btn.setAttribute('aria-haspopup', 'menu');
+      });
+    }, 'SMS Kanalı');
+  }
+  function toggleMenu(s, rb, row, t) {
+    const same = openMenu && openMenu.dataset.row == row;
+    closeMenu();
+    if (same) return;
+    const pick = t.menus.find(([, rows]) => rows === '*' || rows.includes(row));
+    const m = D.menus[pick[0]];
+    const wrap = document.createElement('div');
+    wrap.innerHTML = m.html;
+    const el = wrap.firstElementChild;
+    const p = off(rb, s);
+    el.style.left = (p.x + m.dx) + 'px';
+    el.style.top = (p.y + m.dy) + 'px';
+    el.dataset.row = row;
+    el.setAttribute('role', 'menu');
+    $$(el, '[data-n="<MenuItem>"]').forEach(it => { it.setAttribute('role', 'menuitem'); on(it, closeMenu, txt(it)); });
+    s.appendChild(el);
+    openMenu = el;
+  }
+  document.addEventListener('click', e => { if (openMenu && !openMenu.contains(e.target)) closeMenu(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenu(); closeDialog(); } });
+
+  // ---------- yeni bildirim sihirbazı ----------
+  function wizard(step) {
+    if (step > 1 && !(S.mode === 'sabit' || S.sel)) step = 1;
+    const P = WIZ[S.mode];
+    let id;
+    if (step === 1) id = S.mode === 'sabit' ? P[1] : (S.sel ? P['1o'] : P[1]);
+    else if (step === 2) id = P[2];
+    else if (step === 3) id = S.up3 === 'done' ? P[3] : P['3c'];
+    else id = S.up4 === 'done' ? P[4] : P['4c'];
+    show(id, s => wizSetup(s, step), 'Yeni Bildirim Oluştur');
+  }
+
+  function navButtons(s, step) {
+    const next = N(s, 'Button · Devam et')[0] || T(s, 'Kaydet').map(host)[0];
+    const back = N(s, 'Button · Geri')[0];
+    if (back) on(back, () => go('#/yeni/' + Math.max(1, step - 1)), 'Geri');
+    if (!next) return;
+    const isSave = T(next, 'Kaydet').length > 0;
+    const blocked = (step === 3 && S.up3 !== 'done') || (step === 4 && S.up4 !== 'done');
+    if (blocked) { next.setAttribute('aria-disabled', 'true'); return; }
+    on(next, () => {
+      if (isSave) { resetWizard(); go('#/sms'); return; }
+      if (step === 1 && S.mode === 'sablon' && !S.sel) { S.sel = true; save(); wizard(1); return; }
+      go('#/yeni/' + (step + 1));
+    }, isSave ? 'Kaydet' : 'İleri');
+  }
+
+  function wizSetup(s, step) {
+    navButtons(s, step);
+    // adım göstergesi: tamamlanan adımlara dön
+    const ol = N(s, 'Ordered List')[0];
+    if (ol) N(ol, 'Item').filter(it => it.parentElement === ol).forEach((it, i) => {
+      if (i + 1 < step) on(it, () => go('#/yeni/' + (i + 1)), (i + 1) + '. adıma dön');
+    });
+    // özet paneli "Düzenle" bağlantıları
+    const order = ['Özet · Gönderim', 'Özet · İçerik', 'Özet · Alıcılar', 'Özet · Test'];
+    order.forEach((n, i) => N(s, n).forEach(card => T(card, 'Düzenle').forEach(e => on(host(e), () => go('#/yeni/' + (i + 1)), 'Düzenle'))));
+    applyState(s);
+
+    if (step === 1) {
+      const sab = T(s, 'Şablondan Gönderim Oluştur')[0], fix = T(s, 'Sabit Metinli Gönderim Oluştur')[0];
+      const radio = e => up(e, x => /^Frame 1475[45]$/.test(x.dataset && x.dataset.n || ''), 4) || host(e);
+      if (sab) on(radio(sab), () => { S.mode = 'sablon'; save(); wizard(1); }, 'Şablondan Gönderim Oluştur');
+      if (fix) on(radio(fix), () => { S.mode = 'sabit'; save(); wizard(1); }, 'Sabit Metinli Gönderim Oluştur');
+      const sel = T(s, /^(Şablon seçiniz|Beyanname Hatırlatması \(#SBL-SMS-012\))$/)[0];
+      if (sel && S.mode === 'sablon') on(up(sel, x => x.dataset.n === 'Input', 3) || host(sel), () => { S.sel = true; save(); wizard(1); }, 'Şablon seç');
+      T(s, 'Detay').forEach(e => on(up(e, x => x.dataset.n === 'Single_Button' && x.parentElement.dataset.n === 'Single_Button', 4) || host(e), openDialog, 'Şablon detayı'));
+    }
+    if (step === 2) contentStep(s);
+    if (step === 3 || step === 4) uploadStep(s, step);
+  }
+
+  // Kullanıcının girdiği değerleri tüm adımlardaki özet/alanlara uygula
+  const DEF = {
+    sablon: { baslik: 'Beyanname Hatırlatması', aciklama: 'Aralık dönemi KDV mükelleflerine son gün uyarısı' },
+    sabit: { baslik: 'Beyanname Son Gün Hatırlatması', aciklama: 'Aralık dönemi KDV mükelleflerine son gün uyarısı', icerik: "Sayın mükellefimiz, 2026 yılı beyannamenizin son verilme tarihi 31.12.2026'dır. Detaylı bilgi için dijital.gib.gov.tr adresini ziyaret ediniz. GİB" }
+  };
+  function applyState(s) {
+    const d = DEF[S.mode];
+    const scope = N(s, /^Bildirim Özeti/);
+    for (const k of ['baslik', 'aciklama', 'icerik']) {
+      if (S[k] == null || !d[k]) continue;
+      scope.forEach(sc => T(sc, d[k]).forEach(e => { e.textContent = S[k]; }));
+    }
+    if (S.tarih || S.saat) scope.forEach(sc => T(sc, /^26 Aralık 2026 Cuma 10:00$/).forEach(e => { e.textContent = when().long; }));
+  }
+
+  const GUN = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
+  const AY = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+  function when() {
+    const t0 = S.saat || '10:00';
+    // Tarih değiştirilmediyse tasarımdaki ifadeyi koru
+    if (!S.tarih) return { short: '26.12.2026, Cuma', long: `26 Aralık 2026 Cuma ${t0}`, days: 18 };
+    const [y, m, d] = (S.tarih || '2026-12-26').split('-').map(Number);
+    const t = S.saat || '10:00';
+    const dt = new Date(y, m - 1, d);
+    const days = Math.round((dt - new Date(2026, 11, 8)) / 864e5);
+    return {
+      short: `${String(d).padStart(2, '0')}.${String(m).padStart(2, '0')}.${y}, ${GUN[dt.getDay()]}`,
+      long: `${d} ${AY[m - 1]} ${y} ${GUN[dt.getDay()]} ${t}`,
+      days
+    };
+  }
+
+  function contentStep(s) {
+    const d = DEF[S.mode];
+    const field = (val, key, area) => {
+      const e = T(s, S[key] != null ? S[key] : val).find(x => up(x, y => y.dataset && y.dataset.n === 'Options', 2));
+      if (!e) return null;
+      if (S[key] != null) e.textContent = S[key];
+      const f = editable(e, { area, label: key });
+      f.addEventListener('input', () => {
+        S[key] = f.value; save();
+        N(s, /^Bildirim Özeti/).forEach(sc => { const tgt = sc.querySelector(`[data-sync="${key}"]`); if (tgt) tgt.textContent = f.value; });
+        if (key === 'icerik') counter(f.value);
+      });
+      N(s, /^Bildirim Özeti/).forEach(sc => T(sc, S[key] != null ? S[key] : val).forEach(t => t.dataset.sync = key));
+      return f;
+    };
+    field(d.baslik, 'baslik');
+    field(d.aciklama, 'aciklama');
+    const cnt = T(s, /^\d+ \/ 160 Karakter$/)[0];
+    function counter(v) { if (cnt) cnt.textContent = `${v.length} / 160 Karakter`; const sm = T(s, /^\d SMS$/)[0]; if (sm) sm.textContent = `${Math.max(1, Math.ceil(v.length / 160))} SMS`; }
+    if (S.mode === 'sabit') { const f = field(d.icerik, 'icerik', true); if (f && S.icerik != null) counter(S.icerik); }
+
+    // açılır seçimler: yerel seçim listesi görünmez katman olarak
+    const select = (cur, key, opts) => {
+      const e = T(s, S[key] || cur)[0]; if (!e) return;
+      const box = up(e, y => y.dataset && y.dataset.n === 'Options', 2); if (!box) return;
+      if (S[key]) e.textContent = S[key];
+      const sel = document.createElement('select');
+      sel.className = 'pick'; sel.setAttribute('aria-label', key);
+      opts.forEach(o => sel.add(new Option(o, o, false, o === (S[key] || cur))));
+      sel.addEventListener('change', () => { S[key] = sel.value; save(); e.textContent = sel.value; refreshWhen(); });
+      box.appendChild(sel);
+    };
+    select('TurkTelekom', 'operator', ['TurkTelekom', 'Turkcell', 'Vodafone']);
+    select('10:00', 'saat', ['08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00']);
+    const te = T(s, /^\d\d\.\d\d\.\d{4}, \S+$/)[0];
+    if (te) {
+      const box = up(te, y => y.dataset && y.dataset.n === 'Options', 2);
+      const inp = document.createElement('input');
+      inp.type = 'date'; inp.className = 'pick'; inp.setAttribute('aria-label', 'Tarih');
+      inp.value = S.tarih || '2026-12-26'; inp.min = '2026-12-09';
+      inp.addEventListener('click', () => { try { inp.showPicker(); } catch (_) { } });
+      inp.addEventListener('change', () => { if (inp.value) { S.tarih = inp.value; save(); refreshWhen(); } });
+      box.appendChild(inp);
+    }
+    const note = T(s, /gün sonra gönderilecek$/)[0];
+    function refreshWhen() {
+      const w = when();
+      if (te) te.textContent = w.short;
+      if (note) note.textContent = `${w.long.replace(/ (\d\d:\d\d)$/, ' $1')}, ${w.days} gün sonra gönderilecek`;
+      N(s, /^Bildirim Özeti/).forEach(sc => T(sc, /^\d+ \S+ \d{4} \S+ \d\d:\d\d$/).forEach(x => { x.textContent = w.long; }));
+    }
+    if (S.tarih || S.saat) refreshWhen();
+  }
+
+  function uploadStep(s, step) {
+    const k = step === 3 ? 'up3' : 'up4';
+    if (S[k] === 'done') {
+      // dosya kartındaki Değiştir / kaldır
+      N(s, 'Dosya').filter(c => !up(c, x => /^Bildirim Özeti/.test(x.dataset && x.dataset.n || ''), 6)).forEach(card => {
+        T(card, 'Değiştir').forEach(e => on(host(e), () => { S[k] = 'empty'; save(); wizard(step); }, 'Dosyayı değiştir'));
+        const x = [...card.querySelectorAll('.v')].pop();
+        if (x) on(x, () => { S[k] = 'empty'; save(); wizard(step); }, 'Dosyayı kaldır');
+      });
+      return;
+    }
+    const prog = N(s, 'Kontrol durumu')[0];
+    const zone = N(s, 'Yükleme alanı')[0];
+    if (prog) prog.style.display = 'none';
+    if (!zone) return;
+    const start = () => {
+      if (S[k] === 'check') return;
+      S[k] = 'check';
+      prog.style.display = '';
+      const bar = N(prog, 'Rectangle')[0], pct = T(prog, /^%\d+/)[0], spin = N(prog, 'icon/load')[0];
+      if (spin) spin.classList.add('spin');
+      const total = step === 3 ? 2600 : 2000, t0 = performance.now();
+      const full = bar ? bar.parentElement.offsetWidth : 0;
+      (function tick(now) {
+        const p = Math.min(1, (now - t0) / total);
+        if (bar) bar.style.width = (full * p) + 'px';
+        if (pct) pct.textContent = `%${Math.round(p * 100)}, yaklaşık ${Math.max(1, Math.ceil((1 - p) * (step === 3 ? 20 : 2)))} sn`;
+        if (p < 1) requestAnimationFrame(tick);
+        else { S[k] = 'done'; save(); setTimeout(() => wizard(step), 250); }
+      })(t0);
+    };
+    on(zone, start, 'Excel dosyası seç');
+    zone.addEventListener('dragover', e => { e.preventDefault(); });
+    zone.addEventListener('drop', e => { e.preventDefault(); start(); });
+  }
+
+  // ---------- şablon detay penceresi ----------
+  function openDialog() {
+    ov.querySelector('.dim').style.background = D.dialog.dim;
+    const box = ov.querySelector('.box');
+    box.innerHTML = D.dialog.html;
+    ov.classList.add('on');
+    sizeDialog();
+    const dl = box.firstElementChild;
+    $$(dl, '.t').filter(e => /bilgisi girin$/.test(txt(e))).forEach(e => editable(e, { placeholder: true }));
+    T(dl, 'Kapat').forEach(e => on(host(e), closeDialog, 'Kapat'));
+    T(dl, 'Bu Şablonu Seç').forEach(e => on(host(e), () => { closeDialog(); S.sel = true; save(); }, 'Bu Şablonu Seç'));
+    const head = N(dl, 'Container')[0];
+    if (head) { const x = [...head.querySelectorAll('.v')].pop(); if (x) on(x, closeDialog, 'Kapat'); }
+    ov.querySelector('.dim').onclick = closeDialog;
+    const f = dl.querySelector('.go'); if (f) f.focus();
+  }
+  function sizeDialog() {
+    const box = ov.querySelector('.box'); const dl = box.firstElementChild; if (!dl) return;
+    box.style.cssText = `position:absolute;top:0;right:0;width:${D.dialog.w}px;height:${Math.ceil(window.innerHeight / Z)}px;transform:scale(${Z});transform-origin:100% 0`;
+    dl.style.height = '100%';
+    const mid = [...dl.children].filter(c => c.dataset.n === 'Container')[1];
+    if (mid) mid.style.overflowY = 'auto';
+  }
+  function closeDialog() { if (ov.classList.contains('on')) { ov.classList.remove('on'); ov.querySelector('.box').innerHTML = ''; } }
+
+  window.addEventListener('hashchange', route);
+  window.addEventListener('resize', fit);
+  (document.fonts ? document.fonts.ready : Promise.resolve()).then(route);
+  // diğer ekranları arka planda hazırla
+  setTimeout(() => Object.keys(D.meta).forEach(load), 1200);
+})();

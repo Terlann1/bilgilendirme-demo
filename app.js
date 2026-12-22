@@ -106,7 +106,7 @@
   let token = 0;
   async function show(id, setup, title) {
     const my = ++token;
-    closeMenu(); closeDialog();
+    closeMenu(); closeDialog(); closePop();
     const html = await load(id);
     if (my !== token) return;
     app.style.zoom = '';  // ölçümler ölçeksiz yapılsın
@@ -246,8 +246,100 @@
   function newButtons(s) {
     T(s, /^Yeni [gG]önderim( Oluştur)?$/).forEach(e => {
       const b = up(e, x => x.dataset && x.dataset.n === 'CTA · Yeni gönderim', 4);
-      if (b) on(b, () => { resetWizard(); go('#/yeni/1'); }, 'Yeni gönderim');
+      if (!b) return;
+      const inTop = !!up(b, x => x.dataset && x.dataset.n === 'Topbar', 6);
+      if (inTop) { on(b, () => togglePop('ch', b), 'Yeni gönderim: kanal seç'); b.setAttribute('aria-haspopup', 'menu'); }
+      else on(b, () => { resetWizard(); go('#/yeni/1'); }, 'Yeni gönderim');
     });
+    // bildirim zili: üst çubukta metinsiz, ikonlu küçük buton
+    const top = N(s, 'Topbar')[0];
+    if (top) {
+      N(top, 'CTA · Yeni gönderim').filter(b => !txt(b) && b.offsetWidth < 60 && (b.classList.contains('v') || b.querySelector('.v'))).forEach(bell => {
+        on(bell, () => togglePop('nt', bell), 'Bildirimler'); bell.setAttribute('aria-haspopup', 'dialog'); bell.dataset.bell = '1';
+      });
+      badge(s);
+    }
+  }
+
+  // ---------- üst çubuk açılır panelleri ----------
+  const ICONS = {};
+  load('2102_13519').then(h => {
+    const t = document.createElement('template'); t.innerHTML = h;
+    // Anasayfa kanal kartlarının başlığının yanındaki logo
+    const heads = [...t.content.querySelectorAll('[data-n="Section"] [data-n="Heading 3"]')];
+    [['sms', 'SMS'], ['edevlet', 'e-Devlet'], ['dvd', 'Dijital Vergi Dairesi']].forEach(([k, name]) => {
+      const h = heads.find(x => x.textContent.trim() === name);
+      const row = h && h.parentElement;
+      const icon = row && [...row.children].find(c => c !== h);
+      if (icon) ICONS[k] = icon.outerHTML;
+    });
+  });
+  const CHANNELS = [
+    { k: 'sms', name: 'SMS', desc: 'Toplu SMS bildirimi oluştur', go: '#/yeni/1' },
+    { k: 'edevlet', name: 'e-Devlet', desc: 'Yakında', off: true },
+    { k: 'dvd', name: 'Dijital Vergi Dairesi', desc: 'Yakında', off: true }
+  ];
+  const SVG = {
+    e: '<svg viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.8v3.6M8 10.8h.01" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+    s: '<svg viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.5"/><path d="m5.3 8.2 1.8 1.8 3.6-3.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    i: '<svg viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.5"/><path d="M8 7.4v3.8M8 5h.01" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>'
+  };
+  const NOTIFS = [
+    { t: 'e', title: 'Beyanname Hatırlatması', msg: 'Veri tabanına aktarılırken sorun oluştu. Tekrar deneyebilirsiniz.', when: '2 dk önce', to: '#/sms', un: true },
+    { t: 'e', title: 'Beyanname Hatırlatması', msg: 'Gönderim sırasında sorun oluştu.', when: '18 dk önce', to: '#/sms/gonderim', un: true },
+    { t: 'i', title: 'Yapılandırma Duyurusu', msg: '3. onaya sunuldu, onay bekleniyor.', when: '1 sa önce', to: '#/sms/onay', un: true },
+    { t: 's', title: 'Vadesi Geçmiş Borç Bildirimi', msg: 'Test gönderimi tamamlandı.', when: '2 sa önce', to: '#/sms' },
+    { t: 's', title: 'Beyanname Hatırlatması', msg: 'Gönderim tamamlandı · 8.395 alıcı', when: 'Dün 10:42', to: '#/sms/son' }
+  ];
+  function notify(t, title, msg, to) { NOTIFS.unshift({ t, title, msg, when: 'Az önce', to, un: true }); const s = app.firstElementChild; if (s) badge(s); }
+  function badge(s) {
+    const n = NOTIFS.filter(x => x.un).length;
+    s.querySelectorAll('[data-bell]').forEach(bell => {
+      let d = bell.querySelector('.badge');
+      if (n && !d) { d = document.createElement('span'); d.className = 'badge'; bell.appendChild(d); }
+      if (!n && d) d.remove();
+      bell.setAttribute('aria-label', n ? `Bildirimler, ${n} okunmamış` : 'Bildirimler');
+    });
+  }
+  let pop = null;
+  function closePop() { if (pop) { pop.el.remove(); pop.btn.setAttribute('aria-expanded', 'false'); pop = null; } }
+  function togglePop(kind, btn) {
+    const same = pop && pop.kind === kind; closePop(); closeMenu();
+    if (same) return;
+    const bar = up(btn, x => x.dataset && x.dataset.n === 'Topbar', 6) || btn.parentElement;
+    const el = document.createElement('div');
+    el.className = 'pop ' + kind;
+    if (kind === 'ch') {
+      el.setAttribute('role', 'menu');
+      el.innerHTML = `<div class="ph">Gönderim kanalı seçin</div>` + CHANNELS.map((c, i) =>
+        `<button class="it" role="menuitem" data-i="${i}"${c.off ? ' aria-disabled="true"' : ''}><span class="ic">${ICONS[c.k] || ''}</span><span><span class="nm">${c.name}</span><span class="ds">${c.desc}</span></span></button>`).join('');
+      el.querySelectorAll('.it').forEach(b => b.addEventListener('click', e => {
+        e.stopPropagation(); const c = CHANNELS[+b.dataset.i]; if (c.off) return; closePop();
+        resetWizard(); S.channel = c.k; save(); go('#/yeni/1');
+      }));
+    } else {
+      el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Bildirimler');
+      const render = () => {
+        const un = NOTIFS.filter(x => x.un).length;
+        el.innerHTML = `<div class="ph"><b>Bildirimler</b><button class="lnk" ${un ? '' : 'disabled'}>Tümünü okundu işaretle</button></div>` +
+          (NOTIFS.length ? `<ul>${NOTIFS.map((n, i) => `<li tabindex="0" data-i="${i}" class="${n.un ? 'un' : ''}"><span class="dot ${n.t}">${SVG[n.t]}</span><span class="tx"><div class="t1">${n.title}</div><div class="t2">${n.msg}</div><div class="t3">SMS · ${n.when}</div></span></li>`).join('')}</ul>` : '<div class="empty">Yeni bildirim yok</div>');
+        el.querySelector('.lnk').addEventListener('click', e => { e.stopPropagation(); NOTIFS.forEach(n => { n.un = false; }); render(); badge(app.firstElementChild); });
+        el.querySelectorAll('li').forEach(li => {
+          const open = e => { e.stopPropagation(); const n = NOTIFS[+li.dataset.i]; n.un = false; closePop(); badge(app.firstElementChild); go(n.to); };
+          li.addEventListener('click', open); li.addEventListener('keydown', e => { if (e.key === 'Enter') open(e); });
+        });
+      };
+      render();
+    }
+    el.addEventListener('click', e => e.stopPropagation());
+    bar.style.overflow = 'visible';
+    bar.appendChild(el);
+    const p = off(btn, bar);
+    el.style.top = (p.y + btn.offsetHeight + 8) + 'px';
+    el.style.left = Math.max(8, p.x + btn.offsetWidth - el.offsetWidth) + 'px';
+    btn.setAttribute('aria-expanded', 'true');
+    pop = { kind, el, btn };
+    const f = el.querySelector('button.it, li'); if (f) f.focus({ preventScroll: true });
   }
 
   // ---------- anasayfa ----------
@@ -351,7 +443,9 @@
     if (label === 'Düzenle' || label === 'Gönderim Zamanı Ekle') { resetWizard(); S.sel = true; save(); return go('#/yeni/2'); }
     const f = NEXT[label]; if (!f) return;
     const [text, tone] = f(tabKey);
+    const rowName = (() => { const c = rb.parentElement.children[0]; return c ? txt(c) : 'Bildirim'; })();
     setStatus(s, rb, text, tone);
+    notify(tone === 'remove' ? 'i' : 's', rowName, tone === 'remove' ? 'İşlem iptal edildi.' : `Durum güncellendi: ${text}.`, location.hash);
     (ROWSTATE[tabKey] = ROWSTATE[tabKey] || {})[row] = [text, tone || ''];
   }
   function applyRows(s, tabKey) {
@@ -361,8 +455,8 @@
     const st = ROWSTATE[tabKey] || {};
     for (const row in st) { const rb = N(s, 'R' + row + 'Buttons')[0]; if (rb) setStatus(s, rb, st[row][0], st[row][1]); }
   }
-  document.addEventListener('click', e => { if (openMenu && !openMenu.contains(e.target)) closeMenu(); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenu(); closeDialog(); } });
+  document.addEventListener('click', e => { if (openMenu && !openMenu.contains(e.target)) closeMenu(); if (pop && !pop.el.contains(e.target)) closePop(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { const p = pop && pop.btn; closeMenu(); closeDialog(); closePop(); if (p) p.focus(); } });
 
   // ---------- kayıt başarılı ----------
   const SAVED = [];
@@ -489,6 +583,7 @@
     on(next, () => {
       if (isSave) {
         SAVED.unshift(S.baslik != null ? S.baslik : DEF[S.mode].baslik);
+        notify('s', SAVED[0], 'Bildirim kaydedildi. Onay Öncesi listesinde görünür.', '#/sms');
         resetWizard(); go('#/yeni/tamam'); return;
       }
       if (step === 1 && S.mode === 'sablon' && !S.sel) { S.sel = true; save(); wizard(1); return; }

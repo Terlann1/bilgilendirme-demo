@@ -42,6 +42,35 @@ html{overflow-x:hidden;overflow-y:scroll;scrollbar-gutter:stable;overscroll-beha
 #ov .dim{position:absolute;inset:0}
 #ov .dialog{position:absolute!important;top:0;right:0;left:auto!important}
 .pick{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;border:0}
+.pop{position:absolute;z-index:60;background:#fff;border-radius:8px;box-shadow:0 8px 24px rgba(17,20,24,.10),0 0 0 1px rgba(17,20,24,.04);font-family:Inter,sans-serif;color:#121a2b;-webkit-font-smoothing:antialiased}
+.pop[hidden]{display:none}
+.pop .ph{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 10px;font-size:13px;font-weight:600;color:#5f6b7e}
+.pop .ph b{font-size:16px;font-weight:700;color:#121a2b}
+.pop .lnk{border:0;background:none;font:600 13px Inter,sans-serif;color:#2752a9;cursor:pointer;padding:0}
+.pop .lnk:disabled{color:#a3acb9;cursor:default}
+.ch{width:300px;padding:6px 8px 8px}
+.ch .ph{padding:10px 8px 8px}
+.ch .it{display:flex;align-items:center;gap:12px;width:100%;padding:10px 8px;border:0;background:none;border-radius:8px;text-align:left;cursor:pointer;font:inherit;color:inherit}
+.ch .it+.it{border-top:1px solid #eef1f5;border-radius:0}
+.ch .it:hover,.ch .it:focus-visible{background:#f4f7fc;border-radius:8px}
+.ch .it[aria-disabled=true]{cursor:default}.ch .it[aria-disabled=true] .ic,.ch .it[aria-disabled=true] .nm{opacity:.5}.ch .it[aria-disabled=true]:hover{background:none}
+.ch .ic{flex:none;width:36px;height:36px;position:relative}
+.ch .nm{display:block;font-size:14px;font-weight:600;line-height:17px}
+.ch .ds{display:block;font-size:12px;font-weight:400;line-height:15px;color:#5f6b7e;margin-top:2px}
+.nt{width:400px;max-height:520px;display:flex;flex-direction:column}
+.nt ul{list-style:none;margin:0;padding:0 8px 8px;overflow:auto}
+.nt li{display:flex;gap:12px;padding:12px 8px;border-top:1px solid #eef1f5;cursor:pointer;border-radius:0;position:relative}
+.nt li:hover,.nt li:focus-visible{background:#f4f7fc}
+.nt .dot{flex:none;width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center}
+.nt .dot svg{width:16px;height:16px}
+.nt .e{background:#fdecec;color:#d6302b}.nt .s{background:#e6f6ee;color:#16865a}.nt .i{background:#e1edff;color:#2752a9}
+.nt .tx{flex:1;min-width:0}
+.nt .t1{font-size:14px;font-weight:600;line-height:18px}
+.nt .t2{font-size:13px;line-height:17px;color:#5f6b7e;margin-top:2px}
+.nt .t3{font-size:12px;line-height:15px;color:#8a94a6;margin-top:4px}
+.nt li.un::after{content:"";position:absolute;right:10px;top:18px;width:8px;height:8px;border-radius:50%;background:#2752a9}
+.nt .empty{padding:24px 16px;text-align:center;color:#5f6b7e;font-size:13px}
+.badge{position:absolute;top:9px;right:10px;width:9px;height:9px;border-radius:50%;background:#d6302b;box-shadow:0 0 0 2px #fff;pointer-events:none}
 @keyframes spin{to{transform:rotate(360deg)}}
 .spin{animation:spin .9s linear infinite}
 @media (prefers-reduced-motion:reduce){.spin{animation:none}}
@@ -50,7 +79,7 @@ html{overflow-x:hidden;overflow-y:scroll;scrollbar-gutter:stable;overscroll-beha
 <body>
 <div id="app" aria-live="polite"></div>
 <div id="ov" role="dialog" aria-modal="true" aria-label="Şablon Detayı"><div class="dim"></div><div class="box"></div></div>
-<script src="data.js?v=mxyolala"></script>
-<script src="app.js?v=mxyolala"></script>
+<script src="data.js?v=mxyotm8x"></script>
+<script src="app.js?v=mxyotm8x"></script>
 </body>
 </html>

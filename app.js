@@ -414,15 +414,11 @@ textarea.dt-in{height:auto;min-height:150px;padding:14px 16px;line-height:24px;w
     pageHead(s, [['Anasayfa', '#/'], ['Destek Talepleri']], 'Destek Talepleri', ['Yeni Talep', () => go('#/destek/yeni')]);
     // özet sayılar
     const open = DT.filter(t => DT_OPEN.includes(t.durum)).length, wait = DT.filter(t => t.durum === 'Yanıtınız Bekleniyor').length;
-    const stats = [['Açık Talep', open], ['Yanıtınızı Bekleyen', wait]];
+    const solved = DT.filter(t => t.durum === 'Çözüldü' && /\.12\.2026/.test(t.son)).length;
+    const stats = [['Açık Talep', open], ['Yanıtınızı Bekleyen', wait], ['Bu Ay Çözülen', solved], ['Ort. İlk Yanıt Süresi', '3 sa']];
     const bar = N(s, 'Frame 14748')[0], secs = bar ? [...(N(bar, 'Section')[0] || bar).children].filter(c => c.dataset.n === 'Section') : [];
-    const outer = secs[0] && secs[0].parentElement; if (outer) Object.assign(outer.style, { display: 'flex', flexDirection: 'row' });
     secs.forEach((sec, i) => {
-      if (!stats[i]) { sec.remove(); return; }   // yalnızca ilk iki özet kalsın
-      Object.assign(sec.style, { position: 'relative', left: 'auto', top: 'auto', flex: '1 1 0', width: 'auto', minWidth: '0', borderRadius: i ? '0 16px 16px 0' : '16px 0 0 16px' });
-      const f16 = N(sec, 'Frame 16')[0]; if (f16) Object.assign(f16.style, { flex: '1 1 0', width: 'auto', minWidth: '0' });
-      const ln = [...sec.children].find(c => c.classList.contains('fs')); if (ln && i) ln.style.borderRightWidth = '0';
-      const ts = $$(sec, '.t'); if (ts.length < 2) return;
+      const ts = $$(sec, '.t'); if (!stats[i] || ts.length < 2) return;
       ts[0].textContent = stats[i][0]; ts[ts.length - 1].textContent = stats[i][1];
       ts.forEach(t => { t.style.width = 'auto'; t.style.whiteSpace = 'nowrap'; });
     });

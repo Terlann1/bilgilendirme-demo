@@ -444,7 +444,8 @@
   function menuAction(label, s, rb, row) {
     const tabKey = (location.hash.split('/')[2] || '');
     if (label === 'Mesaj Detayı') return openDialog();
-    if (label === 'Düzenle' || label === 'Gönderim Zamanı Ekle') { resetWizard(); S.sel = true; save(); return go('#/yeni/2'); }
+    if (label === 'Düzenle') { resetWizard(); S.sel = true; save(); return go('#/yeni/1'); }
+    if (label === 'Gönderim Zamanı Ekle') { resetWizard(); S.sel = true; save(); return go('#/yeni/2'); }
     const f = NEXT[label]; if (!f) return;
     const [text, tone] = f(tabKey);
     const rowName = (() => { const c = rb.parentElement.children[0]; return c ? txt(c) : 'Bildirim'; })();

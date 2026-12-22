@@ -11,7 +11,7 @@
   // ---------- ekran yükleme ----------
   const cache = {};
   function load(id) {
-    if (!cache[id]) cache[id] = fetch('s/' + id + '.html').then(r => { if (!r.ok) throw new Error(id); return r.text(); });
+    if (!cache[id]) cache[id] = fetch('s/' + id + '.html?v=' + D.v).then(r => { if (!r.ok) throw new Error(id); return r.text(); });
     return cache[id];
   }
   function fit() {

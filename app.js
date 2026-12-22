@@ -227,8 +227,12 @@
   function sizeSummary(s) {
     const p = s.querySelector('[data-sticky]'); if (!p) return;
     const bar = N(s, 'Sayfa alt çubuğu')[0];
-    const avail = Math.floor(window.innerHeight / Z) - SUM_TOP - (bar ? bar.offsetHeight : 0) - 24;
-    p.style.maxHeight = Math.max(240, avail) + 'px';
+    // Panel nerede durursa dursun (sayfa en üstteyken daha aşağıda) alt çubuğun üstünde bitsin
+    const top = p.getBoundingClientRect().top;
+    const barTop = bar ? bar.getBoundingClientRect().top : window.innerHeight;
+    const avail = Math.floor((barTop - top) / Z) - 24;
+    const h = Math.max(240, avail) + 'px';
+    if (p.style.maxHeight !== h) p.style.maxHeight = h;
   }
 
   // Sol menü ve üst çubuk kaydırırken yerinde kalsın
@@ -887,6 +891,7 @@
 
   window.addEventListener('hashchange', route);
   window.addEventListener('resize', fit);
+  window.addEventListener('scroll', () => { const s = app.querySelector('.screen'); if (s) sizeSummary(s); }, { passive: true });
   (document.fonts ? document.fonts.ready : Promise.resolve()).then(route);
   // diğer ekranları arka planda hazırla
   setTimeout(() => Object.keys(D.meta).forEach(load), 1200);

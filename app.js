@@ -16,14 +16,9 @@
   }
   function fit() {
     Z = Math.min(1, window.innerWidth / W);
-    app.style.transform = Z < 1 ? `scale(${Z})` : '';
-    app.style.marginLeft = Z < 1 ? '0' : Math.max(0, (window.innerWidth - W) / 2) + 'px';
+    app.style.zoom = Z < 1 ? Z : '';
     const s = app.firstElementChild;
-    if (s) {
-      const need = Math.max(+s.dataset.h0, Math.ceil(window.innerHeight / Z));
-      setHeight(s, need);
-      document.body.style.height = Math.ceil(need * Z) + 'px';
-    }
+    if (s) setHeight(s, Math.max(+s.dataset.h0, Math.ceil(window.innerHeight / Z)));
     if (ov.classList.contains('on')) sizeDialog();
   }
   // Ekranı pencere yüksekliğine uzat (kenar çubuğu ve alt çubuk alta otursun)
@@ -119,6 +114,8 @@
     s.dataset.h0 = D.meta[id].h;
     common(s);
     if (setup) setup(s);
+    align(s);
+    stickyBar(s);
     fit();
     window.scrollTo(0, 0);
     document.title = (title ? title + ' · ' : '') + 'Bilgilendirme Servisi';
@@ -130,6 +127,58 @@
     if (a === 'sms') return tab(b || '');
     if (a === 'yeni') return wizard(+b || 1);
     return show('2102_13519', home, 'Anasayfa');
+  }
+
+  // ---------- sayfa başlığı hizası ----------
+  // Tüm sayfalarda breadcrumb ve başlık aynı noktada dursun (sihirbaz ekranlarındaki konum esas)
+  const ALIGN = { left: 366, right: 1870, crumb: 111, title: 140 };
+  function pad(el, side, d) {
+    if (!d) return;
+    const cs = getComputedStyle(el);
+    el.style['padding' + side] = (parseFloat(cs['padding' + side]) + d) + 'px';
+  }
+  function align(s) {
+    const content = N(s, 'Content')[0];
+    if (!content) return;
+    // Üst çubuğun arkasında kalan kopya başlıkları kaldır
+    [...content.children].filter(c => c.dataset.n === 'Başlık' && off(c, s).y + c.offsetHeight <= 92).forEach(c => { c.style.display = 'none'; });
+    const head = [...content.children].find(c => c.dataset.n === 'Başlık' && c.style.display !== 'none');
+    let crumbRow = null, title = null;
+    if (head) {
+      const col = N(head, 'Frame 14745')[0] || head;
+      crumbRow = col.firstElementChild;
+      const crumbs = $$(crumbRow, '.t');
+      crumbs.forEach((t, i) => {
+        const last = i === crumbs.length - 1;
+        Object.assign(t.style, { fontFamily: 'Inter', fontSize: '14px', lineHeight: '17px', height: '', fontWeight: last ? 600 : 500, color: last ? '#2752a9' : '#5f6b7e' });
+      });
+      title = $$(col, '.t').filter(t => !crumbRow.contains(t)).sort((a, b) => parseFloat(getComputedStyle(b).fontSize) - parseFloat(getComputedStyle(a).fontSize))[0];
+    } else {
+      title = $$(content, '.t').find(t => parseFloat(getComputedStyle(t).fontSize) >= 28);
+      if (title) Object.assign(title.style, { fontSize: '28px', lineHeight: '34px', letterSpacing: '0px', color: '#121a2b', height: '' });
+    }
+    if (!title) return;
+    const box = head || title;
+    const p = off(box, s);
+    pad(content, 'Left', ALIGN.left - p.x);
+    pad(content, 'Right', (p.x + box.offsetWidth) - ALIGN.right);
+    if (head) {
+      pad(content, 'Top', ALIGN.crumb - off(crumbRow, s).y);
+      const col = title.parentElement && up(title, x => x.parentElement === crumbRow.parentElement, 4);
+      const gapNow = off(title, s).y - ALIGN.title;
+      if (gapNow && crumbRow.parentElement) {
+        const g = parseFloat(getComputedStyle(crumbRow.parentElement).rowGap) || 0;
+        crumbRow.parentElement.style.rowGap = (g - gapNow) + 'px';
+      }
+    } else pad(content, 'Top', ALIGN.title - off(title, s).y);
+  }
+
+  // Sihirbazdaki alt çubuk (Geri / İleri / Kaydet) her zaman ekranın altında kalsın
+  function stickyBar(s) {
+    const bar = N(s, 'Sayfa alt çubuğu')[0];
+    if (!bar) return;
+    for (let e = bar.parentElement; e && e !== s.parentElement; e = e.parentElement) if (e.style.overflow === 'hidden') e.style.overflow = 'visible';
+    Object.assign(bar.style, { position: 'sticky', bottom: '0', zIndex: 20 });
   }
 
   // ---------- ortak kabuk ----------

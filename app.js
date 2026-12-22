@@ -29,7 +29,7 @@
     if (top.style.height) top.style.height = h + 'px';
     for (const c of top.children) {
       if (/^Sidebar/.test(c.dataset.n || '') && c.style.position !== 'fixed') c.style.height = h + 'px';
-      if (c.dataset.n === 'Main' && /flex-direction:column/.test(c.getAttribute('style')) && /(^|;)height:/.test(c.getAttribute('style'))) c.style.height = h + 'px';
+      if (c.dataset.n === 'Main' && /flex-direction:\s*column/.test(c.getAttribute('style')) && /(^|;)\s*height:/.test(c.getAttribute('style'))) c.style.height = h + 'px';
     }
   }
   const kid = (el, n) => [...el.children].find(c => c.dataset.n === n);
@@ -123,10 +123,582 @@
     document.title = (title ? title + ' · ' : '') + 'Bilgilendirme Servisi';
   }
 
+  // ---------- Destek talepleri ----------
+  // Liste: SMS kanal ekranının iskeleti; Yeni talep ve talep detayı: sihirbaz ekranının iskeleti (form + sabit özet paneli + alt çubuk)
+  const DT_CSS = `
+.dt-card{background:#fff;border-radius:16px;box-shadow:inset 0 0 0 1px #ebebee,0 8px 24px rgba(17,20,24,.06);padding:32px 40px 40px;display:flex;flex-direction:column;gap:16px;align-self:stretch}
+.dt-tabs{display:flex;align-items:flex-end;border-bottom:1px solid #ddd;gap:8px}
+.dt-tab{all:unset;cursor:pointer;display:flex;align-items:center;gap:8px;padding:12px 12px 13px;font:700 18px/27px 'Roboto Flex',sans-serif;letter-spacing:.36px;color:#3c3c3c;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.dt-tab:focus-visible{outline:2px solid #2752a9;outline-offset:-2px;border-radius:4px}
+.dt-tab.on{color:#2752a9;border-bottom-color:#2752a9}
+.dt-cnt{font:700 16px/24px 'Roboto Flex',sans-serif;letter-spacing:.4px;padding:0 8px;border-radius:999px;background:#f6f6f6}
+.dt-tab.on .dt-cnt{background:#e6f3ff}
+.dt-tools{margin-left:auto;padding-bottom:10px}
+.dt-search{display:flex;align-items:center;gap:8px;height:40px;width:320px;padding:0 12px;border:1px solid #d9dee7;border-radius:8px;background:#fff;color:#8a94a6}
+.dt-search:focus-within{border-color:#2752a9;box-shadow:0 0 0 3px rgba(39,82,169,.12)}
+.dt-search input{all:unset;flex:1;font:500 14px/17px Inter,sans-serif;color:#121a2b}
+.dt-search input::placeholder{color:#8a94a6}
+.dt-grid{border:1px solid #ebebee;border-radius:8px;overflow:hidden}
+.dt-grid table{width:100%;border-collapse:collapse;table-layout:fixed}
+.dt-grid th{background:#ebf2ff;height:42px;font:700 14px/20px 'Roboto Flex',sans-serif;letter-spacing:.46px;color:#3561b9;border-right:1px solid #dadada;border-bottom:1px solid #dadada;padding:0 16px;text-align:center}
+.dt-grid td{height:64px;font:400 14px/20px 'Roboto Flex',sans-serif;letter-spacing:.46px;color:#121a2b;border-right:1px solid #ebebee;border-bottom:1px solid #ebebee;padding:10px 16px;text-align:center}
+.dt-grid th:last-child,.dt-grid td:last-child{border-right:0}
+.dt-grid tbody tr{cursor:pointer}
+.dt-grid tbody tr:hover td{background:#f8faff}
+.dt-grid td.l,.dt-grid th.l{text-align:left}
+.dt-konu{font-weight:600;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dt-sub{display:block;font-size:13px;color:#5f6b7e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dt-badge{display:inline-flex;align-items:center;gap:6px;padding:2px 10px 3px;border-radius:999px;font:500 13px/20px Poppins,sans-serif;white-space:nowrap}
+.dt-pri{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.dt-pri i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.dt-btn{all:unset;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;height:36px;padding:0 16px;border-radius:6px;background:#3561b9;color:#fff;font:700 14px/20px 'Roboto Flex',sans-serif;letter-spacing:.46px;white-space:nowrap}
+.dt-btn:hover{background:#2752a9}.dt-btn:focus-visible{outline:2px solid #2752a9;outline-offset:2px}
+.dt-foot{background:#ebf2ff;height:46px;display:flex;align-items:center;padding:0 12px;font:500 14px/20px 'Roboto Flex',sans-serif;letter-spacing:.46px;color:#3c3c3c}
+.dt-foot b{color:#2752a9;font-weight:600;margin:0 4px}
+.dt-empty{padding:48px 16px;text-align:center;font:500 14px/20px Inter,sans-serif;color:#5f6b7e}
+.dt-empty svg{display:block;margin:0 auto 10px;color:#9fb0cf}
+.dt-fc{background:#fff;border-radius:16px;box-shadow:inset 0 0 0 1px #e3e9ee,0 8px 24px rgba(17,20,24,.06);align-self:stretch;display:flex;flex-direction:column}
+.dt-fc>header{height:72px;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 24px;border-bottom:1px solid #e3e9ee}
+.dt-fc>header h3{font:600 18px/22px Inter,sans-serif;color:#153678;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dt-fc>header .dt-meta{font:500 13px/16px Inter,sans-serif;color:#5f6b7e;white-space:nowrap}
+.dt-fb{padding:24px;display:grid;grid-template-columns:1fr 1fr;gap:20px 16px}
+.dt-f{display:flex;flex-direction:column;gap:8px;min-width:0}
+.dt-f.w{grid-column:1/-1}
+.dt-f>label,.dt-lab{font:600 16px/24px Poppins,sans-serif;color:#24414a}
+.dt-f>label .req{color:#d32f2f;margin-left:2px}
+.dt-in{all:unset;box-sizing:border-box;height:44px;width:100%;padding:0 16px;border:1px solid #d9dee7;border-radius:8px;background:#fff;font:500 16px/19px Inter,sans-serif;color:#121a2b}
+.dt-in::placeholder{color:#8a94a6;font-weight:400}
+select.dt-in{display:block;line-height:42px;appearance:none;-webkit-appearance:none;cursor:pointer;padding-right:44px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none'%3E%3Cpath d='m4 6 4 4 4-4' stroke='%23121a2b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 16px center}
+select.dt-in.ph{color:#8a94a6;font-weight:400}
+textarea.dt-in{height:auto;min-height:150px;padding:14px 16px;line-height:24px;white-space:pre-wrap;resize:vertical}
+.dt-in:focus{border-color:#2752a9;box-shadow:0 0 0 3px rgba(39,82,169,.12)}
+.dt-in.err{border-color:#d32f2f;box-shadow:0 0 0 3px rgba(211,47,47,.10)}
+.dt-msg-err{font:500 13px/16px Inter,sans-serif;color:#d32f2f;display:none}
+.dt-f.bad .dt-msg-err{display:block}
+.dt-hint{display:flex;justify-content:space-between;font:500 13px/16px Inter,sans-serif;color:#5f6b7e}
+.dt-seg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.dt-seg button{all:unset;cursor:pointer;height:44px;box-sizing:border-box;border:1px solid #d9dee7;border-radius:8px;display:flex;align-items:center;justify-content:center;gap:8px;font:500 15px/18px Inter,sans-serif;color:#121a2b;background:#fff}
+.dt-seg button[aria-checked=true]{border-color:#2752a9;background:#ebf2ff;color:#2752a9;font-weight:600}
+.dt-seg button:focus-visible{outline:2px solid #2752a9;outline-offset:2px}
+.dt-seg i{width:8px;height:8px;border-radius:50%}
+.dt-dz{all:unset;box-sizing:border-box;cursor:pointer;grid-column:1/-1;display:flex;flex-direction:column;align-items:center;gap:8px;padding:28px 16px;border:1.5px dashed #a9bdf0;border-radius:12px;background:#f8f9fc;text-align:center}
+.dt-dz:hover{background:#f2f6ff}.dt-dz:focus-visible{outline:2px solid #2752a9;outline-offset:2px}
+.dt-dz .ic{width:48px;height:48px;border-radius:50%;background:#dde7fb;display:flex;align-items:center;justify-content:center;color:#2752a9}
+.dt-dz b{font:600 16px/24px Inter,sans-serif;color:#121a2b}.dt-dz b span{color:#2752a9}
+.dt-dz small{font:400 13px/16px Inter,sans-serif;color:#5f6b7e}
+.dt-files{grid-column:1/-1;display:flex;flex-direction:column;gap:8px}
+.dt-file{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid #e3e9ee;border-radius:10px;background:#fff}
+.dt-file .fi{width:36px;height:36px;border-radius:8px;background:#e6eefc;color:#2752a9;display:flex;align-items:center;justify-content:center;flex:none}
+.dt-file .nm{font:600 14px/17px Inter,sans-serif;color:#121a2b}
+.dt-file .sz{font:500 12px/15px Inter,sans-serif;color:#5f6b7e}
+.dt-file .x{all:unset;cursor:pointer;margin-left:auto;width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#5f6b7e}
+.dt-file .x:hover{background:#f1f4f8}
+.dt-file.auto{background:#f6f9ff;border-style:dashed;border-color:#c5d5f5}
+.dt-sc{background:#f6f8fa;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:14px;align-self:stretch;flex:none}
+.dt-sc.cur{background:#f0f5ff}
+.dt-sc h4{font:600 15px/23px Poppins,sans-serif;color:#0f2a33;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.dt-sc dl{display:flex;flex-direction:column;gap:12px}
+.dt-sc dt{font:500 12px/15px Inter,sans-serif;color:#5f6b7e;margin-bottom:3px}
+.dt-sc dd{font:600 14px/18px Inter,sans-serif;color:#121a2b;overflow-wrap:anywhere}
+.dt-sc dd.mut{color:#8a94a6;font-weight:500}
+.dt-sc p{font:500 13px/19px Inter,sans-serif;color:#5f6b7e}
+.dt-lnk{all:unset;cursor:pointer;font:600 12px/15px Inter,sans-serif;color:#2850a1;display:inline-flex;align-items:center;gap:4px}
+.dt-lnk:hover{text-decoration:underline}.dt-lnk:focus-visible{outline:2px solid #2752a9;outline-offset:2px;border-radius:2px}
+.dt-thread{padding:24px;display:flex;flex-direction:column;gap:20px}
+.dt-m{display:flex;gap:12px;align-items:flex-start}
+.dt-m .av{width:36px;height:36px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font:600 13px/16px Inter,sans-serif;background:#eef1f5;color:#2b3446}
+.dt-m.gib .av{background:#2752a9;color:#fff;font-size:11px}
+.dt-m .bd{flex:1;min-width:0;border:1px solid #e3e9ee;border-radius:12px;padding:14px 16px;background:#fff;display:flex;flex-direction:column;gap:8px}
+.dt-m.me .bd{background:#f6f9ff;border-color:#dbe6fb}
+.dt-m .mh{display:flex;align-items:center;gap:8px;font:500 12px/15px Inter,sans-serif;color:#5f6b7e}
+.dt-m .mh b{font:600 14px/17px Inter,sans-serif;color:#121a2b}
+.dt-m .mh .rl{padding:1px 8px;border-radius:999px;background:#deeaff;color:#2752a9;font-weight:600}
+.dt-m .mh time{margin-left:auto}
+.dt-m p{font:400 15px/23px Inter,sans-serif;color:#121a2b;white-space:pre-wrap;overflow-wrap:anywhere}
+.dt-m .fl{display:flex;flex-wrap:wrap;gap:8px}
+.dt-m .fl span{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:6px;background:#fff;border:1px solid #e3e9ee;font:500 13px/16px Inter,sans-serif;color:#2752a9}
+.dt-sys{display:flex;align-items:center;gap:12px;font:500 12px/15px Inter,sans-serif;color:#5f6b7e}
+.dt-sys:before,.dt-sys:after{content:"";flex:1;height:1px;background:#e3e9ee}
+.dt-typing .bd{flex:none;flex-direction:row;align-items:center;gap:4px;padding:12px 16px}
+.dt-typing i{width:6px;height:6px;border-radius:50%;background:#9fb0cf;animation:dtb 1s infinite}
+.dt-typing i:nth-child(2){animation-delay:.15s}.dt-typing i:nth-child(3){animation-delay:.3s}
+@keyframes dtb{0%,80%,100%{opacity:.3}40%{opacity:1}}
+.dt-comp{padding:24px;display:flex;flex-direction:column;gap:12px}
+.dt-comp .row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.dt-pbtn{all:unset;cursor:pointer;height:40px;padding:0 24px;border-radius:8px;background:#2752a9;color:#fff;font:600 14px/17px Inter,sans-serif;display:inline-flex;align-items:center;gap:8px;margin-left:auto}
+.dt-pbtn:hover{background:#1f4690}.dt-pbtn:focus-visible{outline:2px solid #2752a9;outline-offset:2px}
+.dt-pbtn[aria-disabled=true]{opacity:.45;cursor:not-allowed}
+.dt-closed{padding:20px 24px;display:flex;align-items:center;gap:12px;font:500 14px/20px Inter,sans-serif;color:#5f6b7e}
+.dt-toast{position:fixed;top:20px;right:20px;z-index:90;display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:10px;background:#0f2a33;color:#fff;font:500 14px/18px Inter,sans-serif;box-shadow:0 8px 24px rgba(17,20,24,.18);opacity:0;transform:translateY(-8px);transition:.2s}
+.dt-toast.on{opacity:1;transform:none}
+.dt-toast svg{color:#5fd39a;flex:none}
+`;
+  (function () { const st = document.createElement('style'); st.textContent = DT_CSS; document.head.appendChild(st); })();
+
+  const esc = v => String(v == null ? '' : v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const DT_ICON = {
+    head: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><path d="M4 14a2 2 0 0 1 2-2h1v6H6a2 2 0 0 1-2-2z"/><path d="M20 14a2 2 0 0 0-2-2h-1v6h1a2 2 0 0 0 2-2z"/><path d="M17 18v.5a2.5 2.5 0 0 1-2.5 2.5H12"/></svg>',
+    search: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="4.6" stroke="currentColor" stroke-width="1.5"/><path d="m10.5 10.5 3 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+    up: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4m0 0-4 4m4-4 4 4"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>',
+    file: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>',
+    clip: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4L15.5 7"/></svg>',
+    x: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="m4 4 8 8m0-8-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+    ok: '<svg width="18" height="18" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.5"/><path d="m5.3 8.2 1.8 1.8 3.6-3.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    arrow: '<svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    lock: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+    inbox: '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5 5h14l2 8v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5z"/></svg>'
+  };
+  const DT_STATUS = {
+    'Alındı': ['#2752a9', '#deeaff'],
+    'İnceleniyor': ['#9a5b00', '#fff2d9'],
+    'Yanıtınız Bekleniyor': ['#c62828', '#fdeaea'],
+    'Çözüldü': ['#18794e', '#e2f5ea'],
+    'Kapatıldı': ['#5f6b7e', '#eef1f5']
+  };
+  const DT_OPEN = ['Alındı', 'İnceleniyor', 'Yanıtınız Bekleniyor'];
+  const DT_PRI = { 'Düşük': '#8a94a6', 'Normal': '#2752a9', 'Yüksek': '#e8590c', 'Acil': '#c62828' };
+  const DT_SLA = { 'Düşük': '3 iş günü', 'Normal': '1 iş günü', 'Yüksek': '4 saat', 'Acil': '1 saat' };
+  const DT_KAT = ['Gönderim hatası', 'Veri aktarım hatası', 'Şablon talebi', 'Alıcı listesi', 'Onay süreci', 'Erişim ve yetki', 'Diğer'];
+  const GONDERIMLER = [
+    { ad: 'Beyanname Hatırlatması', kod: '#SBL-SMS-012', durum: 'Veri tabanına aktarılırken sorun oluştu', yer: 'Onay Öncesi', to: '#/sms', err: true },
+    { ad: 'Beyanname Hatırlatması', kod: '#SBL-SMS-012', durum: 'Gönderim sırasında sorun oluştu', yer: 'Gönderim İşlemi', to: '#/sms/gonderim', err: true },
+    { ad: 'Vadesi Geçmiş Borç Bildirimi', kod: '#SBL-SMS-009', durum: 'Test Gönderildi', yer: 'Onay Öncesi', to: '#/sms' },
+    { ad: 'Ödeme Son Gün Hatırlatması', kod: '#SBL-SMS-007', durum: 'Test Bekleniyor', yer: 'Onay Öncesi', to: '#/sms' },
+    { ad: 'Yapılandırma Duyurusu', kod: '#SBL-SMS-004', durum: '3. Onaya Sunuldu', yer: 'Onay İşlemi', to: '#/sms/onay' },
+    { ad: 'KDV Beyan Hatırlatması', kod: '#SBL-SMS-015', durum: 'Kaydedildi', yer: 'Onay Öncesi', to: '#/sms' },
+    { ad: 'e-Tebligat Bilgilendirme', kod: '#SBL-SMS-018', durum: 'Kaydedildi', yer: 'Onay Öncesi', to: '#/sms' }
+  ];
+  const ME = { ad: 'Ahmet Demir', kisa: 'AD' };
+  const DT_SEED = [
+    { no: 'DT-2026-0148', konu: 'Beyanname Hatırlatması veri tabanına aktarılamıyor', kat: 'Veri aktarım hatası', pri: 'Yüksek', g: 0, durum: 'Yanıtınız Bekleniyor', acilis: '21.12.2026 09:14', son: '21.12.2026 15:42',
+      msgs: [
+        { who: 'me', at: '21.12.2026 09:14', text: 'Onay öncesi aşamadaki "Beyanname Hatırlatması" gönderimini kaydederken "Veri tabanına aktarılırken sorun oluştu" hatası alıyoruz. Tekrar Dene ile iki kez denedik, sonuç değişmedi.', files: ['hata_ekrani.png'] },
+        { sys: 'Talep alındı ve 2. Seviye Destek ekibine atandı', at: '21.12.2026 09:20' },
+        { who: 'gib', name: 'Elif Kaya', at: '21.12.2026 15:42', text: 'Merhaba, kayıtları inceledik. Alıcı dosyasındaki 3 satırda T.C. kimlik numarası 10 haneli görünüyor ve aktarım bu satırlarda duruyor. Dosyanın düzeltilmiş halini bu talebe ekleyebilir misiniz?' },
+        { sys: 'Durum "Yanıtınız Bekleniyor" olarak güncellendi', at: '21.12.2026 15:42' }
+      ] },
+    { no: 'DT-2026-0145', konu: 'Şablona {vade_tarihi} değişkeni eklenmesi', kat: 'Şablon talebi', pri: 'Normal', g: 3, durum: 'İnceleniyor', acilis: '19.12.2026 14:30', son: '20.12.2026 10:12',
+      msgs: [
+        { who: 'me', at: '19.12.2026 14:30', text: '"Ödeme Son Gün Hatırlatması" şablonunda vade tarihini alıcı dosyasından okuyabilmek için {vade_tarihi} değişkenine ihtiyacımız var.' },
+        { sys: 'Talep alındı', at: '19.12.2026 14:31' },
+        { who: 'gib', name: 'Murat Yıldız', at: '20.12.2026 10:12', text: 'Talebiniz şablon yönetim ekibine iletildi. Değişiklik onaylandığında şablon yeni sürümüyle yayınlanacak.' }
+      ] },
+    { no: 'DT-2026-0141', konu: 'Test gönderimi bazı numaralara ulaşmadı', kat: 'Gönderim hatası', pri: 'Normal', g: 2, durum: 'Alındı', acilis: '22.12.2026 08:55', son: '22.12.2026 08:55',
+      msgs: [
+        { who: 'me', at: '22.12.2026 08:55', text: '"Vadesi Geçmiş Borç Bildirimi" test gönderiminde 12 numaradan 2\'sine SMS ulaşmadı. Operatör raporunda bu numaralar "iletildi" görünüyor.', files: ['test_grubu.xlsx'] },
+        { sys: 'Talep alındı', at: '22.12.2026 08:55' }
+      ] },
+    { no: 'DT-2026-0139', konu: 'Alıcı listesinde mükerrer kayıt uyarısı', kat: 'Alıcı listesi', pri: 'Düşük', g: 5, durum: 'Çözüldü', acilis: '15.12.2026 11:02', son: '16.12.2026 09:40',
+      msgs: [
+        { who: 'me', at: '15.12.2026 11:02', text: 'Aynı vergi numarası iki kez geçtiğinde dosya kontrolü uyarı veriyor. Mükerrer kayıtlar otomatik ayıklanabilir mi?' },
+        { sys: 'Talep alındı', at: '15.12.2026 11:03' },
+        { who: 'gib', name: 'Elif Kaya', at: '16.12.2026 09:40', text: 'Dosya kontrolünde mükerrer satırlar artık otomatik ayıklanıyor ve kontrol sonucunda ayrıca listeleniyor.' },
+        { sys: 'Talep "Çözüldü" olarak kapatıldı', at: '16.12.2026 09:40' }
+      ] },
+    { no: 'DT-2026-0127', konu: 'Onay yetkisinin yeni kullanıcıya tanımlanması', kat: 'Erişim ve yetki', pri: 'Normal', g: -1, durum: 'Kapatıldı', acilis: '02.12.2026 10:20', son: '03.12.2026 16:05',
+      msgs: [
+        { who: 'me', at: '02.12.2026 10:20', text: '2. onay yetkisinin Zeynep Arslan kullanıcısına tanımlanmasını rica ederiz.' },
+        { sys: 'Talep alındı', at: '02.12.2026 10:21' },
+        { who: 'gib', name: 'Murat Yıldız', at: '03.12.2026 15:50', text: 'Yetki tanımlandı. Kullanıcının oturumu yenilemesi yeterli olacaktır.' },
+        { sys: 'Talep sizin tarafınızdan kapatıldı', at: '03.12.2026 16:05' }
+      ] }
+  ];
+  const DT_REPLY = {
+    'DT-2026-0148': 'Teşekkürler, düzeltilmiş dosya ile aktarımı yeniden başlattık ve kayıt başarıyla tamamlandı. Gönderimi SMS ekranından onaya sunabilirsiniz.',
+    'DT-2026-0145': 'Değişken şablonun yeni sürümüne eklendi; yayın onayından sonra şablon seçiminde görünecek.',
+    'DT-2026-0141': 'İlgili iki numaranın operatör tarafında taşınma sürecinde olduğu görüldü. Numaralar güncellendi, testi yeniden başlatabilirsiniz.'
+  };
+  let DT = (() => { try { return JSON.parse(sessionStorage.getItem('destek')) || null; } catch (e) { return null; } })() || JSON.parse(JSON.stringify(DT_SEED));
+  const saveDT = () => sessionStorage.setItem('destek', JSON.stringify(DT));
+  const findDT = no => DT.find(t => t.no === no);
+  const nowStr = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+  const shortT = s => { const [d, t] = s.split(' '); return d === nowStr().split(' ')[0] ? 'Bugün ' + t : (s); };
+  const badgeHtml = st => { const c = DT_STATUS[st] || DT_STATUS['Alındı']; return `<span class="dt-badge" style="color:${c[0]};background:${c[1]}">${esc(st)}</span>`; };
+  const priHtml = p => `<span class="dt-pri"><i style="background:${DT_PRI[p]}"></i>${esc(p)}</span>`;
+  function toast(msg) {
+    const t = document.createElement('div'); t.className = 'dt-toast'; t.setAttribute('role', 'status');
+    t.innerHTML = DT_ICON.ok + `<span>${esc(msg)}</span>`;
+    document.body.appendChild(t); requestAnimationFrame(() => t.classList.add('on'));
+    setTimeout(() => { t.classList.remove('on'); setTimeout(() => t.remove(), 300); }, 3200);
+  }
+
+  // Kenar çubuğunda Destek talepleri seçili görünsün
+  function navActive(s, name) {
+    const navs = N(s, /^Nav · /);
+    const cur = navs.find(n => (n.style.background || n.style.backgroundColor) && txt(n) !== name && /rgb|#/.test(n.style.background + n.style.backgroundColor));
+    const nx = navs.find(n => txt(n) === name);
+    if (!nx || !cur || cur === nx) return;
+    const tc = $$(cur, '.t')[0], tn = $$(nx, '.t')[0];
+    const pick = e => { const c = getComputedStyle(e); return { fontFamily: c.fontFamily, fontSize: c.fontSize, fontWeight: c.fontWeight, lineHeight: c.lineHeight, color: c.color }; };
+    const a = pick(tc), b = pick(tn);
+    const col = el => { const p = el.querySelector('svg [stroke]:not([stroke=none]),svg [fill]:not([fill=none])'); return p ? (p.getAttribute('stroke') && p.getAttribute('stroke') !== 'none' ? p.getAttribute('stroke') : p.getAttribute('fill')) : null; };
+    const ca = col(cur), cb = col(nx);
+    const paint = (el, c) => { if (!c) return; $$(el, 'svg [stroke]').forEach(p => { if (p.getAttribute('stroke') !== 'none') p.setAttribute('stroke', c); }); $$(el, 'svg [fill]').forEach(p => { if (p.getAttribute('fill') !== 'none') p.setAttribute('fill', c); }); };
+    const bg = cur.style.background || cur.style.backgroundColor;
+    cur.style.background = 'transparent'; nx.style.background = bg;
+    Object.assign(tc.style, b); Object.assign(tn.style, a);
+    tc.style.width = tn.style.width = 'auto';
+    paint(cur, cb); paint(nx, ca);
+    nx.setAttribute('aria-current', 'page'); cur.removeAttribute('aria-current');
+  }
+  // Sayfa başlığı: gezinti yolu, başlık, ikon ve sağdaki buton
+  function pageHead(s, crumbs, title, cta) {
+    const ct = N(s, 'Content')[0], heads = ct ? [...ct.children].filter(c => c.dataset.n === 'Başlık') : [];
+    heads.slice(0, -1).forEach(c => { c.style.display = 'none'; });  // üst çubuğun altındaki kopya başlık
+    N(s, 'Başlık').filter(x => T(x, 'Anasayfa').length).forEach(b => pageHead1(b, crumbs, title, cta));
+  }
+  function pageHead1(b, crumbs, title, cta) {
+    const home = T(b, 'Anasayfa')[0], row = home.parentElement;
+    const texts = [...row.children].filter(c => c.classList.contains('t'));
+    const chev = [...row.children].find(c => !c.classList.contains('t'));
+    const tplA = home.cloneNode(true), tplB = texts[texts.length - 1].cloneNode(true), tplC = chev && chev.cloneNode(true);
+    row.innerHTML = '';
+    crumbs.forEach((c, i) => {
+      if (i && tplC) row.appendChild(tplC.cloneNode(true));
+      const last = i === crumbs.length - 1, e = (last ? tplB : tplA).cloneNode(true);
+      e.textContent = c[0]; e.style.width = 'auto'; e.style.whiteSpace = 'nowrap';
+      row.appendChild(e);
+      if (!last && c[1]) on(e, () => go(c[1]), c[0]);
+    });
+    const tt = $$(b, '.t').find(e => parseFloat(getComputedStyle(e).fontSize) >= 24);
+    if (tt) {
+      tt.textContent = title; tt.style.width = 'auto'; tt.style.whiteSpace = 'nowrap';
+      if (!tt.previousElementSibling) {
+        // başlığında ikon kutusu olmayan iskelet: liste sayfasındakiyle aynı kutuyu ekle
+        const nb = document.createElement('div');
+        Object.assign(nb.style, { width: '40px', height: '40px', flex: 'none', borderRadius: '8px', background: '#cad9fb', position: 'relative' });
+        nb.innerHTML = '<svg width="40" height="40" style="position:absolute;inset:0"><rect width="40" height="40" rx="8" fill="#cad9fb"/></svg>';
+        tt.before(nb); tt.parentElement.style.columnGap = '8px'; tt.parentElement.style.alignItems = 'center';
+      }
+      const box = tt.previousElementSibling, svg = box && box.querySelector('svg');
+      if (svg) {
+        // kutunun zemini (ilk dikdörtgen) kalsın, içindeki SMS ikonu kulaklıkla değişsin
+        const bg = svg.querySelector('rect');
+        [...svg.children].forEach(c => { if (c !== bg && c.tagName.toLowerCase() !== 'defs') c.remove(); });
+        const n = document.createElement('span'); n.innerHTML = DT_ICON.head;
+        const ns = n.firstChild; ns.setAttribute('width', 22); ns.setAttribute('height', 22);
+        Object.assign(ns.style, { color: '#2752a9', position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%,-50%)' });
+        if (getComputedStyle(box).position === 'static') box.style.position = 'relative';
+        box.appendChild(ns);
+      }
+    }
+    const btn = N(b, 'CTA · Yeni gönderim')[0];
+    if (btn) {
+      if (!cta) { btn.style.visibility = 'hidden'; return; }
+      const nb = btn.cloneNode(true); delete nb.dataset.wired; nb.removeAttribute('role'); btn.replaceWith(nb);
+      const lt = $$(nb, '.t')[0]; if (lt) { lt.textContent = cta[0]; lt.style.width = 'auto'; }
+      nb.style.width = 'auto';
+      on(nb, cta[1], cta[0]);
+    }
+  }
+  // Sayfa yüksekliği içeriğe göre
+  function regrow(s, els) {
+    const sr = s.getBoundingClientRect(), k = s.offsetHeight ? sr.height / s.offsetHeight : 1;
+    const bar = N(s, 'Sayfa alt çubuğu')[0];
+    let bottom = 0; els.forEach(e => { if (e) bottom = Math.max(bottom, (e.getBoundingClientRect().bottom - sr.top) / k); });
+    const need = Math.ceil(bottom + 40 + (bar ? bar.offsetHeight : 0));
+    s.dataset.h0 = need;
+    return need;
+  }
+
+  function destek(arg) {
+    if (arg === 'yeni') return show('2102_9429', s => dtNew(s), 'Yeni Destek Talebi');
+    if (arg && findDT(arg)) return show('2102_9429', s => dtDetail(s, arg), arg);
+    return show('2102_12368', dtList, 'Destek Talepleri');
+  }
+
+  // ----- liste -----
+  let dtTab = sessionStorage.getItem('dtTab') || 'acik';
+  function dtList(s) {
+    navActive(s, 'Destek talepleri');
+    pageHead(s, [['Anasayfa', '#/'], ['Destek Talepleri']], 'Destek Talepleri', ['Yeni Talep', () => go('#/destek/yeni')]);
+    // özet sayılar
+    const open = DT.filter(t => DT_OPEN.includes(t.durum)).length, wait = DT.filter(t => t.durum === 'Yanıtınız Bekleniyor').length;
+    const solved = DT.filter(t => t.durum === 'Çözüldü' && /\.12\.2026/.test(t.son)).length;
+    const stats = [['Açık Talep', open], ['Yanıtınızı Bekleyen', wait], ['Bu Ay Çözülen', solved], ['Ort. İlk Yanıt Süresi', '3 sa']];
+    const bar = N(s, 'Frame 14748')[0], secs = bar ? [...(N(bar, 'Section')[0] || bar).children].filter(c => c.dataset.n === 'Section') : [];
+    secs.forEach((sec, i) => {
+      const ts = $$(sec, '.t'); if (!stats[i] || ts.length < 2) return;
+      ts[0].textContent = stats[i][0]; ts[ts.length - 1].textContent = stats[i][1];
+      ts.forEach(t => { t.style.width = 'auto'; t.style.whiteSpace = 'nowrap'; });
+    });
+    // kart
+    const card = N(s, 'Card')[0]; if (!card) return;
+    const host = document.createElement('div'); host.className = 'dt-card';
+    card.replaceWith(host);
+    if (bar) { bar.style.height = 'auto'; }
+    const tabs = [['acik', 'Açık Talepler', t => DT_OPEN.includes(t.durum)], ['bekleyen', 'Yanıtınızı Bekleyen', t => t.durum === 'Yanıtınız Bekleniyor'], ['kapanan', 'Kapanan Talepler', t => !DT_OPEN.includes(t.durum)]];
+    let q = '';
+    const render = () => {
+      const tb = tabs.find(x => x[0] === dtTab) || tabs[0];
+      const ql = q.toLocaleLowerCase('tr');
+      const rows = DT.filter(tb[2]).filter(t => !ql || [t.no, t.konu, t.kat, t.g >= 0 ? GONDERIMLER[t.g].ad : ''].join(' ').toLocaleLowerCase('tr').includes(ql));
+      host.innerHTML = `
+        <div class="dt-tabs" role="tablist" aria-label="Talep durumları">
+          ${tabs.map(x => `<button class="dt-tab${x[0] === tb[0] ? ' on' : ''}" role="tab" aria-selected="${x[0] === tb[0]}" data-k="${x[0]}">${x[1]} <span class="dt-cnt">${DT.filter(x[2]).length}</span></button>`).join('')}
+          <div class="dt-tools"><label class="dt-search">${DT_ICON.search}<input type="search" placeholder="Talep no, konu veya gönderim ara" aria-label="Taleplerde ara" value="${esc(q)}"></label></div>
+        </div>
+        <div class="dt-grid">
+          <table>
+            <colgroup><col style="width:150px"><col><col style="width:250px"><col style="width:120px"><col style="width:210px"><col style="width:170px"><col style="width:140px"></colgroup>
+            <thead><tr><th>Talep No</th><th class="l">Konu</th><th>İlgili Gönderim</th><th>Öncelik</th><th>Durum</th><th>Son Güncelleme</th><th></th></tr></thead>
+            <tbody>${rows.map(t => `<tr data-no="${t.no}"><td>${t.no}</td><td class="l"><span class="dt-konu">${esc(t.konu)}</span><span class="dt-sub">${esc(t.kat)}</span></td><td>${t.g >= 0 ? `<span class="dt-konu" style="font-weight:400">${esc(GONDERIMLER[t.g].ad)}</span><span class="dt-sub">${GONDERIMLER[t.g].kod}</span>` : '<span class="dt-sub">—</span>'}</td><td>${priHtml(t.pri)}</td><td>${badgeHtml(t.durum)}</td><td>${shortT(t.son)}</td><td><button class="dt-btn" data-no="${t.no}">Görüntüle</button></td></tr>`).join('')}</tbody>
+          </table>
+          ${rows.length ? '' : `<div class="dt-empty">${DT_ICON.inbox}${q ? 'Aramanızla eşleşen talep bulunamadı.' : 'Bu sekmede talep bulunmuyor.'}</div>`}
+          <div class="dt-foot">${DT.filter(tb[2]).length} talepten<b>${rows.length}</b>adet gösteriliyor.</div>
+        </div>`;
+      host.querySelectorAll('.dt-tab').forEach(b => b.addEventListener('click', () => { dtTab = b.dataset.k; sessionStorage.setItem('dtTab', dtTab); render(); host.querySelector('.dt-tab.on').focus(); }));
+      host.querySelectorAll('tbody tr').forEach(tr => tr.addEventListener('click', () => go('#/destek/' + tr.dataset.no)));
+      host.querySelectorAll('.dt-btn').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); go('#/destek/' + b.dataset.no); }));
+      const inp = host.querySelector('input');
+      inp.addEventListener('input', () => { q = inp.value; const pos = inp.selectionStart; render(); const ni = host.querySelector('input'); ni.focus(); ni.setSelectionRange(pos, pos); });
+      if (s.__ready) { regrow(s, [host]); fit(); }
+    };
+    render();
+    regrow(s, [host]);
+    setTimeout(() => { s.__ready = 1; });
+  }
+
+  // ----- ortak: sihirbaz iskeletini sadeleştir -----
+  function dtFrame(s, alertText) {
+    const step = N(s, /^Section - Dilekçe/)[0]; if (step) step.remove();
+    const ct = N(s, 'Content')[0];
+    if (ct && ct.firstElementChild && kid(ct.firstElementChild, 'Başlık')) [...ct.children].filter(c => c.dataset.n === 'Başlık').forEach(c => { c.style.display = 'none'; });
+    const al = N(s, 'Alert-p')[0]; if (al) { const t = $$(al, '.t')[0] || al; t.textContent = alertText; }
+    const form = N(s, 'Form')[0], panel = N(s, /^Bildirim Özeti/)[0];
+    form.innerHTML = ''; form.style.height = 'auto';
+    const head = kid(panel, 'Başlık');
+    [...panel.children].filter(c => c !== head && !c.classList.contains('fs')).forEach(c => c.remove());
+    panel.style.height = 'auto';
+    const pt = head && T(head, 'Bildirim Özeti')[0];
+    const badge = head && $$(head, '.t').find(t => /^Adım/.test(txt(t)));
+    const bar = N(s, 'Sayfa alt çubuğu')[0];
+    const back = bar && T(bar, 'Geri')[0], next = bar && T(bar, 'İleri')[0];
+    return { form, panel, head, pt, badge, back: back && host(back), backT: back, next: next && host(next), nextT: next };
+  }
+  function setBadge(badge, st) {
+    if (!badge) return;
+    badge.textContent = st; badge.style.width = 'auto'; badge.style.whiteSpace = 'nowrap';
+    const c = DT_STATUS[st]; const box = badge.parentElement;
+    if (c) { badge.style.color = c[0]; box.style.background = c[1]; }
+    box.style.width = 'auto';
+  }
+  function relabel(t, h, label) { if (!t) return; t.textContent = label; t.style.width = 'auto'; t.style.whiteSpace = 'nowrap'; if (h) { h.style.width = 'auto'; delete h.dataset.wired; } }
+
+  // ----- yeni talep -----
+  function dtNew(s) {
+    navActive(s, 'Destek talepleri');
+    pageHead(s, [['Anasayfa', '#/'], ['Destek Talepleri', '#/destek'], ['Yeni Talep']], 'Yeni Destek Talebi');
+    const F = dtFrame(s, 'Talebiniz GİB Bilgilendirme Servisi destek ekibine iletilir. Bir gönderimle ilgiliyse gönderimi seçin; işlem kayıtları talebe otomatik eklenir.');
+    if (F.pt) F.pt.textContent = 'Talep Özeti';
+    if (F.badge) { F.badge.textContent = 'Taslak'; F.badge.style.width = 'auto'; F.badge.parentElement.style.width = 'auto'; }
+    let pre = null; try { pre = JSON.parse(sessionStorage.getItem('dtPrefill') || 'null'); } catch (e) { }
+    sessionStorage.removeItem('dtPrefill');
+    const st = { kat: '', pri: 'Normal', g: -1, konu: '', acik: '', files: [] };
+    if (pre) {
+      const gi = GONDERIMLER.findIndex(g => g.ad === pre.ad && g.durum === pre.durum);
+      const gi2 = gi >= 0 ? gi : GONDERIMLER.findIndex(g => g.ad === pre.ad);
+      st.g = gi2; st.kat = /aktar|veri ?taban/i.test(pre.durum || '') ? 'Veri aktarım hatası' : 'Gönderim hatası'; st.pri = 'Yüksek';
+      st.konu = `${pre.ad}: ${(pre.durum || '').replace(/\.$/, '')}`;
+    }
+    F.form.insertAdjacentHTML('beforeend', `
+      <section class="dt-fc" aria-labelledby="dt-h1"><header><h3 id="dt-h1">Talep Bilgileri</h3></header>
+        <div class="dt-fb">
+          <div class="dt-f" data-k="kat"><label for="dt-kat">Kategori<span class="req">*</span></label>
+            <select id="dt-kat" class="dt-in"><option value="">Kategori seçiniz</option>${DT_KAT.map(k => `<option${k === st.kat ? ' selected' : ''}>${k}</option>`).join('')}</select>
+            <span class="dt-msg-err">Bir kategori seçin.</span></div>
+          <div class="dt-f"><span class="dt-lab" id="dt-pl">Öncelik</span>
+            <div class="dt-seg" role="radiogroup" aria-labelledby="dt-pl">${Object.keys(DT_PRI).map(p => `<button type="button" role="radio" aria-checked="${p === st.pri}" data-p="${p}"><i style="background:${DT_PRI[p]}"></i>${p}</button>`).join('')}</div></div>
+          <div class="dt-f w"><label for="dt-g">İlgili Gönderim</label>
+            <select id="dt-g" class="dt-in"><option value="-1">Bir gönderimle ilgili değil</option>${GONDERIMLER.map((g, i) => `<option value="${i}"${i === st.g ? ' selected' : ''}>${esc(g.ad)} (${g.kod}) · ${esc(g.durum)}</option>`).join('')}</select></div>
+          <div class="dt-f w" data-k="konu"><label for="dt-konu">Konu<span class="req">*</span></label>
+            <input id="dt-konu" class="dt-in" maxlength="120" placeholder="Sorunu kısaca özetleyin" value="${esc(st.konu)}">
+            <span class="dt-msg-err">Konu en az 5 karakter olmalı.</span></div>
+          <div class="dt-f w" data-k="acik"><label for="dt-acik">Açıklama<span class="req">*</span></label>
+            <textarea id="dt-acik" class="dt-in" maxlength="1000" placeholder="Ne yaptığınızı, ne beklediğinizi ve aldığınız hatayı yazın"></textarea>
+            <div class="dt-hint"><span class="dt-msg-err" style="display:revert;visibility:hidden">Açıklama en az 20 karakter olmalı.</span><span id="dt-cc">0 / 1000</span></div></div>
+        </div>
+      </section>
+      <section class="dt-fc" aria-labelledby="dt-h2"><header><h3 id="dt-h2">Ekler</h3><span class="dt-meta">İsteğe bağlı · en fazla 5 dosya</span></header>
+        <div class="dt-fb"><button type="button" class="dt-dz"><span class="ic">${DT_ICON.up}</span><b>Dosyayı sürükleyin veya <span>Seçin</span></b><small>.png, .jpg, .pdf, .xlsx · en fazla 10 MB</small></button><div class="dt-files"></div></div>
+      </section>`);
+    const $ = sel => F.form.querySelector(sel);
+    const SAMPLE = [['ekran_goruntusu.png', '248 KB'], ['alici_listesi_duzeltilmis.xlsx', '1,1 MB'], ['hata_kaydi.pdf', '96 KB'], ['operator_raporu.pdf', '312 KB'], ['not.txt', '2 KB']];
+    // özet paneli
+    F.panel.insertAdjacentHTML('beforeend', `<div class="dt-sc" id="dt-s1"></div><div class="dt-sc" id="dt-s2"></div><div class="dt-sc" id="dt-s3"></div>`);
+    const P = id => F.panel.querySelector('#' + id);
+    const sum = () => {
+      const g = st.g >= 0 ? GONDERIMLER[st.g] : null;
+      P('dt-s1').innerHTML = `<h4>Talep</h4><dl><div><dt>Kategori</dt><dd class="${st.kat ? '' : 'mut'}">${st.kat || 'Seçilmedi'}</dd></div><div><dt>Öncelik</dt><dd>${priHtml(st.pri)}</dd></div><div><dt>Konu</dt><dd class="${st.konu ? '' : 'mut'}">${esc(st.konu) || 'Henüz yazılmadı'}</dd></div></dl>`;
+      P('dt-s2').innerHTML = `<h4>İlgili Gönderim</h4>` + (g ? `<dl><div><dt>Gönderim</dt><dd>${esc(g.ad)}</dd></div><div><dt>Şablon Kodu</dt><dd>${g.kod}</dd></div><div><dt>Durum</dt><dd style="color:${g.err ? '#d32f2f' : '#121a2b'}">${esc(g.durum)}</dd></div></dl>` : `<p>Talep bir gönderimle ilişkilendirilmedi.</p>`);
+      P('dt-s3').innerHTML = `<h4>Yanıt Süresi</h4><p><b style="color:#121a2b">${st.pri}</b> öncelikli talepler için hedef ilk yanıt süresi <b style="color:#121a2b">${DT_SLA[st.pri]}</b>.<br>Destek ekibi hafta içi 08:30–17:30 arasında çalışır.</p>`;
+    };
+    const files = () => {
+      const box = $('.dt-files');
+      const g = st.g >= 0 ? GONDERIMLER[st.g] : null;
+      box.innerHTML = (g ? `<div class="dt-file auto"><span class="fi">${DT_ICON.file}</span><span><div class="nm">islem_kaydi_${g.kod.replace('#', '')}.log</div><div class="sz">Gönderim kayıtları otomatik eklenecek</div></span></div>` : '') +
+        st.files.map((f, i) => `<div class="dt-file"><span class="fi">${DT_ICON.file}</span><span><div class="nm">${f[0]}</div><div class="sz">${f[1]}</div></span><button type="button" class="x" data-i="${i}" aria-label="${f[0]} dosyasını kaldır">${DT_ICON.x}</button></div>`).join('');
+      box.querySelectorAll('.x').forEach(b => b.addEventListener('click', () => { st.files.splice(+b.dataset.i, 1); files(); relayout(); }));
+    };
+    const relayout = () => { regrow(s, [F.form, F.panel]); fit(); };
+    const kat = $('#dt-kat'), g = $('#dt-g'), konu = $('#dt-konu'), acik = $('#dt-acik');
+    const ph = () => kat.classList.toggle('ph', !kat.value);
+    ph();
+    kat.addEventListener('change', () => { st.kat = kat.value; ph(); valid(false); sum(); });
+    g.addEventListener('change', () => { st.g = +g.value; files(); sum(); relayout(); });
+    konu.addEventListener('input', () => { st.konu = konu.value.trim(); valid(false); sum(); });
+    acik.addEventListener('input', () => { st.acik = acik.value.trim(); $('#dt-cc').textContent = `${acik.value.length} / 1000`; valid(false); });
+    F.form.querySelectorAll('.dt-seg button').forEach(b => b.addEventListener('click', () => {
+      st.pri = b.dataset.p; F.form.querySelectorAll('.dt-seg button').forEach(x => x.setAttribute('aria-checked', x === b)); sum();
+    }));
+    $('.dt-dz').addEventListener('click', () => { if (st.files.length >= 5) return; st.files.push(SAMPLE[st.files.length % SAMPLE.length]); files(); relayout(); });
+    let tried = false;
+    function valid(show) {
+      if (show) tried = true;
+      if (!tried) return true;
+      const bad = { kat: !st.kat, konu: st.konu.length < 5, acik: st.acik.length < 20 };
+      Object.entries(bad).forEach(([k, v]) => {
+        const f = F.form.querySelector(`[data-k="${k}"]`); f.classList.toggle('bad', v);
+        f.querySelector('.dt-in').classList.toggle('err', v); f.querySelector('.dt-in').setAttribute('aria-invalid', v);
+        const m = f.querySelector('.dt-msg-err'); if (k === 'acik') m.style.visibility = v ? 'visible' : 'hidden';
+      });
+      const first = Object.keys(bad).find(k => bad[k]);
+      if (show && first) F.form.querySelector(`[data-k="${first}"] .dt-in`).focus();
+      return !first;
+    }
+    files(); sum();
+    setTimeout(() => { s.__ready = 1; });
+    relabel(F.backT, F.back, 'Vazgeç'); relabel(F.nextT, F.next, 'Talebi Gönder');
+    if (F.back) { F.back.style.opacity = ''; on(F.back, () => go('#/destek'), 'Vazgeç'); }
+    if (F.next) on(F.next, () => {
+      if (!valid(true)) return;
+      const max = Math.max(...DT.map(t => +t.no.split('-')[2]));
+      const no = `DT-2026-${String(max + 1).padStart(4, '0')}`, at = nowStr();
+      const gg = st.g >= 0 ? GONDERIMLER[st.g] : null;
+      const t = { no, konu: st.konu, kat: st.kat, pri: st.pri, g: st.g, durum: 'Alındı', acilis: at, son: at, fresh: true,
+        msgs: [{ who: 'me', at, text: st.acik, files: st.files.map(f => f[0]).concat(gg ? [`islem_kaydi_${gg.kod.replace('#', '')}.log`] : []) }, { sys: `Talep alındı · hedef ilk yanıt süresi ${DT_SLA[st.pri]}`, at }] };
+      DT.unshift(t); saveDT();
+      notify('i', no, 'Destek talebiniz oluşturuldu.', '#/destek/' + no, 'Destek');
+      sessionStorage.setItem('dtToast', `${no} numaralı talebiniz oluşturuldu.`);
+      go('#/destek/' + no);
+    }, 'Talebi Gönder');
+    regrow(s, [F.form, F.panel]);
+  }
+
+  // ----- talep detayı -----
+  const dtTimers = {};
+  function dtDetail(s, no) {
+    const t = findDT(no);
+    navActive(s, 'Destek talepleri');
+    pageHead(s, [['Anasayfa', '#/'], ['Destek Talepleri', '#/destek'], [no]], no);
+    const alertFor = st => st === 'Yanıtınız Bekleniyor' ? 'Destek ekibi sizden yanıt bekliyor. Yanıtınızı ve varsa dosyaları aşağıdan iletebilirsiniz.'
+      : DT_OPEN.includes(st) ? 'Talebiniz destek ekibi tarafından inceleniyor. Yanıt geldiğinde bildirim alacaksınız.'
+        : 'Bu talep kapatıldı. Sorun devam ediyorsa talebi yeniden açabilirsiniz.';
+    const F = dtFrame(s, alertFor(t.durum));
+    if (F.pt) F.pt.textContent = 'Talep Bilgileri';
+    const alertT = (() => { const al = N(s, 'Alert-p')[0]; return al && ($$(al, '.t')[0] || al); })();
+    F.form.insertAdjacentHTML('beforeend', `
+      <section class="dt-fc" aria-labelledby="dt-th"><header><h3 id="dt-th">${esc(t.konu)}</h3><span class="dt-meta">${esc(t.kat)}</span></header><div class="dt-thread" aria-live="polite"></div></section>
+      <section class="dt-fc" id="dt-comp"></section>`);
+    F.panel.insertAdjacentHTML('beforeend', `<div class="dt-sc cur" id="dt-p1"></div><div class="dt-sc" id="dt-p2"></div><div class="dt-sc" id="dt-p3"></div>`);
+    const th = F.form.querySelector('.dt-thread'), comp = F.form.querySelector('#dt-comp');
+    let typing = !!dtTimers[no];
+    const draft = { text: '', files: [] };
+    const relayout = () => { regrow(s, [F.form, F.panel]); fit(); };
+    const renderThread = () => {
+      th.innerHTML = t.msgs.map(m => m.sys ? `<div class="dt-sys">${esc(m.sys)} · ${shortT(m.at)}</div>` :
+        `<div class="dt-m ${m.who}"><span class="av" aria-hidden="true">${m.who === 'me' ? ME.kisa : 'GİB'}</span><div class="bd"><div class="mh"><b>${m.who === 'me' ? ME.ad : esc(m.name)}</b><span class="rl">${m.who === 'me' ? 'Siz' : 'GİB Destek'}</span><time>${shortT(m.at)}</time></div><p>${esc(m.text)}</p>${m.files && m.files.length ? `<div class="fl">${m.files.map(f => `<span>${DT_ICON.clip}${esc(f)}</span>`).join('')}</div>` : ''}</div></div>`).join('') +
+        (typing ? `<div class="dt-m gib dt-typing"><span class="av" aria-hidden="true">GİB</span><div class="bd" aria-label="Destek ekibi yazıyor"><i></i><i></i><i></i></div></div>` : '');
+    };
+    const renderComp = () => {
+      if (!DT_OPEN.includes(t.durum)) { comp.innerHTML = `<div class="dt-closed">${DT_ICON.lock}<span>Bu talep ${t.durum === 'Çözüldü' ? 'çözüldü olarak' : ''} kapatıldı. Yazışmaya devam etmek için talebi yeniden açın.</span></div>`; return; }
+      comp.innerHTML = `<header><h3>Yanıt Yaz</h3></header><div class="dt-comp">
+        <textarea class="dt-in" id="dt-rep" maxlength="1000" placeholder="Destek ekibine iletmek istediğiniz bilgiyi yazın" aria-label="Yanıtınız" style="min-height:120px">${esc(draft.text)}</textarea>
+        <div class="dt-files">${draft.files.map((f, i) => `<div class="dt-file"><span class="fi">${DT_ICON.file}</span><span><div class="nm">${f}</div><div class="sz">Gönderilmeye hazır</div></span><button type="button" class="x" data-i="${i}" aria-label="${f} dosyasını kaldır">${DT_ICON.x}</button></div>`).join('')}</div>
+        <div class="row"><button type="button" class="dt-lnk" id="dt-att">${DT_ICON.clip} Dosya ekle</button><button type="button" class="dt-pbtn" id="dt-send" aria-disabled="${!draft.text.trim()}">Yanıt Gönder</button></div></div>`;
+      const ta = comp.querySelector('#dt-rep'), sb = comp.querySelector('#dt-send');
+      ta.addEventListener('input', () => { draft.text = ta.value; sb.setAttribute('aria-disabled', !ta.value.trim()); });
+      comp.querySelector('#dt-att').addEventListener('click', () => { const opts = no === 'DT-2026-0148' ? ['alici_listesi_duzeltilmis.xlsx', 'ekran_goruntusu.png'] : ['ekran_goruntusu.png', 'hata_kaydi.pdf']; if (draft.files.length < opts.length) { draft.files.push(opts[draft.files.length]); renderComp(); relayout(); } });
+      comp.querySelectorAll('.x').forEach(b => b.addEventListener('click', () => { draft.files.splice(+b.dataset.i, 1); renderComp(); relayout(); }));
+      sb.addEventListener('click', () => {
+        if (!draft.text.trim()) { ta.focus(); return; }
+        const at = nowStr();
+        t.msgs.push({ who: 'me', at, text: draft.text.trim(), files: draft.files.slice() });
+        if (t.durum !== 'İnceleniyor') { t.durum = 'İnceleniyor'; t.msgs.push({ sys: 'Durum "İnceleniyor" olarak güncellendi', at }); }
+        t.son = at; saveDT();
+        draft.text = ''; draft.files = [];
+        autoReply(t);
+        all();
+      });
+    };
+    const renderPanel = () => {
+      const g = t.g >= 0 ? GONDERIMLER[t.g] : null;
+      setBadge(F.badge, t.durum);
+      F.panel.querySelector('#dt-p1').innerHTML = `<h4>Durum</h4><dl><div><dt>Talep Durumu</dt><dd>${badgeHtml(t.durum)}</dd></div><div><dt>Öncelik</dt><dd>${priHtml(t.pri)}</dd></div><div><dt>Kategori</dt><dd>${esc(t.kat)}</dd></div></dl>`;
+      F.panel.querySelector('#dt-p2').innerHTML = `<h4>İlgili Gönderim${g ? `<button type="button" class="dt-lnk" id="dt-gogo">Gönderime git ${DT_ICON.arrow}</button>` : ''}</h4>` +
+        (g ? `<dl><div><dt>Gönderim</dt><dd>${esc(g.ad)}</dd></div><div><dt>Şablon Kodu</dt><dd>${g.kod}</dd></div><div><dt>Bulunduğu Sekme</dt><dd>${g.yer}</dd></div><div><dt>Durum</dt><dd style="color:${g.err ? '#d32f2f' : '#121a2b'}">${esc(g.durum)}</dd></div></dl>` : '<p>Talep bir gönderimle ilişkilendirilmedi.</p>');
+      const gg = F.panel.querySelector('#dt-gogo'); if (gg) gg.addEventListener('click', () => go(g.to));
+      F.panel.querySelector('#dt-p3').innerHTML = `<h4>Talep Detayları</h4><dl><div><dt>Talep No</dt><dd>${t.no}</dd></div><div><dt>Oluşturan</dt><dd>${ME.ad}</dd></div><div><dt>Açılış</dt><dd>${t.acilis}</dd></div><div><dt>Son Güncelleme</dt><dd>${t.son}</dd></div><div><dt>Atanan Ekip</dt><dd>${t.durum === 'Alındı' ? '<span style="color:#8a94a6;font-weight:500">Atama bekleniyor</span>' : 'GİB Destek · 2. Seviye'}</dd></div><div><dt>Hedef İlk Yanıt</dt><dd>${DT_SLA[t.pri]}</dd></div></dl>`;
+    };
+    const renderBar = () => {
+      relabel(F.backT, F.back, 'Listeye Dön');
+      relabel(F.nextT, F.next, DT_OPEN.includes(t.durum) ? 'Talebi Kapat' : 'Talebi Yeniden Aç');
+      if (F.next) F.next.setAttribute('aria-label', txt(F.nextT));
+    };
+    function all() {
+      typing = !!dtTimers[no];
+      if (alertT) alertT.textContent = alertFor(t.durum);
+      renderThread(); renderComp(); renderPanel(); renderBar();
+      if (s.__ready) relayout();
+    }
+    s.__dtRefresh = all;
+    if (F.back) { F.back.style.opacity = ''; on(F.back, () => go('#/destek'), 'Listeye Dön'); }
+    if (F.next) on(F.next, () => {
+      const at = nowStr();
+      if (DT_OPEN.includes(t.durum)) { t.durum = 'Kapatıldı'; t.msgs.push({ sys: 'Talep sizin tarafınızdan kapatıldı', at }); if (dtTimers[no]) { clearTimeout(dtTimers[no]); delete dtTimers[no]; } toast(`${no} kapatıldı.`); }
+      else { t.durum = 'İnceleniyor'; t.msgs.push({ sys: 'Talep yeniden açıldı', at }); toast(`${no} yeniden açıldı.`); }
+      t.son = at; saveDT(); all();
+    });
+    all();
+    regrow(s, [F.form, F.panel]);
+    setTimeout(() => { s.__ready = 1; });
+    const tm = sessionStorage.getItem('dtToast'); if (tm) { sessionStorage.removeItem('dtToast'); setTimeout(() => toast(tm), 300); }
+    if (t.fresh) { delete t.fresh; saveDT(); autoAssign(t); }
+  }
+  // Yeni talep birkaç saniye sonra ekibe atanır; yanıt gönderilince destek ekibi yanıtlar
+  function refreshIf(no) { const s = app.firstElementChild; if (s && s.__dtRefresh && location.hash === '#/destek/' + no) s.__dtRefresh(); }
+  function autoAssign(t) {
+    dtTimers[t.no] = setTimeout(() => {
+      delete dtTimers[t.no];
+      const at = nowStr();
+      t.durum = 'İnceleniyor'; t.son = at;
+      t.msgs.push({ sys: 'Talep 2. Seviye Destek ekibine atandı', at });
+      t.msgs.push({ who: 'gib', name: 'Elif Kaya', at, text: 'Merhaba, talebinizi aldık ve inceliyoruz. Ek bilgiye ihtiyaç olursa bu talep üzerinden size yazacağız.' });
+      saveDT(); notify('i', t.no, 'Talebiniz destek ekibine atandı.', '#/destek/' + t.no, 'Destek'); refreshIf(t.no);
+    }, 4000);
+    refreshIf(t.no);
+  }
+  function autoReply(t) {
+    if (dtTimers[t.no]) clearTimeout(dtTimers[t.no]);
+    dtTimers[t.no] = setTimeout(() => {
+      delete dtTimers[t.no];
+      if (!DT_OPEN.includes(t.durum)) return;
+      const at = nowStr();
+      const solved = !!DT_REPLY[t.no];
+      t.msgs.push({ who: 'gib', name: t.no === 'DT-2026-0145' ? 'Murat Yıldız' : 'Elif Kaya', at, text: DT_REPLY[t.no] || 'Bilgi için teşekkürler. Konuyu ilgili ekiple değerlendiriyoruz; netleştirmek için son denemenin saatini paylaşabilir misiniz?' });
+      t.durum = solved ? 'Çözüldü' : 'Yanıtınız Bekleniyor';
+      t.msgs.push({ sys: `Durum "${t.durum}" olarak güncellendi`, at });
+      t.son = at; saveDT();
+      notify(solved ? 's' : 'i', t.no, solved ? 'Talebiniz çözüldü.' : 'Destek ekibi talebinize yanıt verdi.', '#/destek/' + t.no, 'Destek');
+      refreshIf(t.no);
+    }, 3500);
+  }
+
   function route() {
     const h = location.hash.replace(/^#\/?/, '');
     const [a, b] = h.split('/');
     if (a === 'sms') return tab(b || '');
+    if (a === 'destek') return destek(b);
     if (a === 'yeni' && b === 'tamam') return success();
     if (a === 'yeni') return wizard(+b || 1);
     return show('2102_13519', home, 'Anasayfa');
@@ -292,6 +864,7 @@
       const t = txt(n);
       if (t === 'Anasayfa') on(n, () => go('#/'), 'Anasayfa');
       if (t === 'SMS') on(n, () => go('#/sms'), 'SMS');
+      if (t === 'Destek talepleri') on(n, () => go('#/destek'), 'Destek talepleri');
     });
     // üst çubuk
     newButtons(s);
@@ -353,7 +926,7 @@
     { t: 's', title: 'Vadesi Geçmiş Borç Bildirimi', msg: 'Test gönderimi tamamlandı.', when: '2 sa önce', to: '#/sms' },
     { t: 's', title: 'Beyanname Hatırlatması', msg: 'Gönderim tamamlandı · 8.395 alıcı', when: 'Dün 10:42', to: '#/sms/son' }
   ];
-  function notify(t, title, msg, to) { NOTIFS.unshift({ t, title, msg, when: 'Az önce', to, un: true }); const s = app.firstElementChild; if (s) badge(s); }
+  function notify(t, title, msg, to, ch) { NOTIFS.unshift({ t, title, msg, when: 'Az önce', to, un: true, ch }); const s = app.firstElementChild; if (s) badge(s); }
   function badge(s) {
     const n = NOTIFS.filter(x => x.un).length;
     s.querySelectorAll('[data-bell]').forEach(bell => {
@@ -385,7 +958,7 @@
       const render = () => {
         const un = NOTIFS.filter(x => x.un).length;
         el.innerHTML = `<div class="ph"><b>Bildirimler</b><button class="lnk" ${un ? '' : 'disabled'}>Tümünü okundu işaretle</button></div>` +
-          (NOTIFS.length ? `<ul>${NOTIFS.map((n, i) => `<li tabindex="0" data-i="${i}" class="${n.un ? 'un' : ''}"><span class="dot ${n.t}">${SVG[n.t]}</span><span class="tx"><div class="t1">${n.title}</div><div class="t2">${n.msg}</div><div class="t3">SMS · ${n.when}</div></span></li>`).join('')}</ul>` : '<div class="empty">Yeni bildirim yok</div>');
+          (NOTIFS.length ? `<ul>${NOTIFS.map((n, i) => `<li tabindex="0" data-i="${i}" class="${n.un ? 'un' : ''}"><span class="dot ${n.t}">${SVG[n.t]}</span><span class="tx"><div class="t1">${n.title}</div><div class="t2">${n.msg}</div><div class="t3">${n.ch || 'SMS'} · ${n.when}</div></span></li>`).join('')}</ul>` : '<div class="empty">Yeni bildirim yok</div>');
         el.querySelector('.lnk').addEventListener('click', e => { e.stopPropagation(); NOTIFS.forEach(n => { n.un = false; }); render(); badge(app.firstElementChild); });
         el.querySelectorAll('li').forEach(li => {
           const open = e => { e.stopPropagation(); const n = NOTIFS[+li.dataset.i]; n.un = false; closePop(); badge(app.firstElementChild); go(n.to); };
@@ -451,6 +1024,15 @@
     else $$(el, '[data-n="<MenuItem>"]').filter(i => txt(i) === 'Tekrar Dene').forEach(i => i.remove());
     el.style.height = 'auto';  // eklenen seçeneklerle menü büyüsün, kesilmesin
     const isErr = isError(s, rb);
+    if (isErr) {
+      const its = $$(el, '[data-n="<MenuItem>"]'), src = its.find(i => txt(i) === 'Mesaj Detayı') || its[0];
+      if (src && !its.some(i => txt(i) === 'Destek Talebi Oluştur')) {
+        const c = src.cloneNode(true); const ct = $$(c, '.t')[0]; if (ct) { ct.textContent = 'Destek Talebi Oluştur'; ct.style.width = 'auto'; ct.style.whiteSpace = 'nowrap'; }
+        const ic = c.querySelector('svg');
+        if (ic) { const w = ic.getAttribute('width') || ic.getBoundingClientRect().width || 16; const n = document.createElement('span'); n.innerHTML = DT_ICON.head; const ns = n.firstChild; ns.setAttribute('width', w); ns.setAttribute('height', w); ns.setAttribute('style', ic.getAttribute('style') || ''); ns.style.color = getComputedStyle(ct || c).color || '#2752a9'; ic.replaceWith(ns); }
+        its[its.length - 1].after(c);
+      }
+    }
     $$(el, '[data-n="<MenuItem>"]').forEach(it => {
       const label = txt(it);
       if (label === 'Tekrar Dene' && !isErr) {
@@ -506,6 +1088,11 @@
   function menuAction(label, s, rb, row) {
     const tabKey = (location.hash.split('/')[2] || '');
     if (label === 'Mesaj Detayı') return openDialog();
+    if (label === 'Destek Talebi Oluştur') {
+      const cells = [...rb.parentElement.children], st = statusCell(s, rb);
+      sessionStorage.setItem('dtPrefill', JSON.stringify({ ad: cells[0] ? txt(cells[0]) : '', durum: st ? txt(st) : '' }));
+      return go('#/destek/yeni');
+    }
     if (label === 'Düzenle') { resetWizard(); S.sel = true; save(); return go('#/yeni/1'); }
     if (label === 'Gönderim Zamanı Ekle') { resetWizard(); S.sel = true; save(); return go('#/yeni/2'); }
     const f = NEXT[label]; if (!f) return;

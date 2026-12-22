@@ -180,14 +180,23 @@
   // İçerik alanı daralınca, Figma'da sabit genişlikli kalan öğeleri bulundukları alana sığdır
   function fitInside(root) {
     for (const el of $$(root, '.b')) {
-      if (el.offsetWidth < 400 || getComputedStyle(el).display === 'flex') continue;
-      const kids = [...el.children].filter(c => c.classList.contains('b') && c.style.position === 'absolute');
+      if (el.offsetWidth < 400 || getComputedStyle(el).display === 'flex' || /^Group/.test(el.dataset.n || '')) continue;
+      const kids = [...el.children].filter(c => (c.classList.contains('b') || c.classList.contains('v')) && c.style.position === 'absolute');
       if (!kids.length) continue;
       const maxR = Math.max(...kids.map(c => c.offsetLeft + c.offsetWidth));
       const w = el.clientWidth;
       if (maxR <= w + 0.5 || maxR - w > 120) continue;
-      const f = w / maxR;
-      kids.forEach(c => { c.style.left = (c.offsetLeft * f) + 'px'; c.style.width = (c.offsetWidth * f) + 'px'; });
+      // Yan yana dizilen öğeler (tablo, istatistik bölmeleri): orantılı sığdır
+      const sorted = kids.slice().sort((a, b) => a.offsetLeft - b.offsetLeft);
+      const tiles = sorted[0].offsetLeft < 1 && sorted.every((c, i) => i === 0 || Math.abs(c.offsetLeft - (sorted[i - 1].offsetLeft + sorted[i - 1].offsetWidth)) < 2);
+      if (tiles) {
+        const f = w / maxR;
+        kids.forEach(c => { c.style.left = (c.offsetLeft * f) + 'px'; c.style.width = (c.offsetWidth * f) + 'px'; });
+      } else if (el.dataset.w) {
+        // Serbest yerleşim: sağa yaslı öğeler kart kenarıyla birlikte kaysın
+        const W0 = +el.dataset.w, d = w - W0;
+        kids.forEach(c => { if (c.offsetLeft + c.offsetWidth / 2 > W0 / 2) c.style.left = (c.offsetLeft + d) + 'px'; });
+      }
     }
   }
 

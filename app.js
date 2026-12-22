@@ -15,7 +15,7 @@
     return cache[id];
   }
   function fit() {
-    Z = Math.min(1, window.innerWidth / W);
+    Z = Math.min(1, document.documentElement.clientWidth / W);
     app.style.zoom = Z < 1 ? Z : '';
     const s = app.firstElementChild;
     if (s) { setHeight(s, Math.max(+s.dataset.h0, Math.ceil(window.innerHeight / Z))); placeChrome(s); }

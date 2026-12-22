@@ -311,7 +311,8 @@
     el.className = 'pop ' + kind;
     if (kind === 'ch') {
       el.setAttribute('role', 'menu');
-      el.innerHTML = `<div class="ph">Gönderim kanalı seçin</div>` + CHANNELS.map((c, i) =>
+      el.setAttribute('aria-label', 'Gönderim kanalı');
+      el.innerHTML = CHANNELS.map((c, i) =>
         `<button class="it" role="menuitem" data-i="${i}"${c.off ? ' aria-disabled="true"' : ''}><span class="ic">${ICONS[c.k] || ''}</span><span><span class="nm">${c.name}</span><span class="ds">${c.desc}</span></span></button>`).join('');
       el.querySelectorAll('.it').forEach(b => b.addEventListener('click', e => {
         e.stopPropagation(); const c = CHANNELS[+b.dataset.i]; if (c.off) return; closePop();

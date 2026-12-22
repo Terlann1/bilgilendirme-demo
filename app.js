@@ -817,11 +817,12 @@ textarea.dt-in{height:auto;min-height:150px;padding:14px 16px;line-height:24px;w
   function sizeSummary(s) {
     const p = s.querySelector('[data-sticky]'); if (!p) return;
     const bar = N(s, 'Sayfa alt çubuğu')[0];
-    // Panel nerede durursa dursun (sayfa en üstteyken daha aşağıda) alt çubuğun üstünde bitsin
+    // Yükseklik sabit: sayfa en üstteyken panelin sığdığı boy. Kaydırınca uzamaz, içerik panelin içinde kayar.
     const r = p.getBoundingClientRect();
     const k = p.offsetHeight ? r.height / p.offsetHeight : Z;   // tarayıcıdan bağımsız ölçek
-    const barTop = bar ? bar.getBoundingClientRect().top : window.innerHeight;
-    const avail = Math.floor((Math.min(barTop, window.innerHeight) - r.top) / k) - 24;
+    const top0 = p.parentElement.getBoundingClientRect().top + window.scrollY;   // panelin kaymadan önceki yeri
+    const barH = bar ? bar.getBoundingClientRect().height : 0;
+    const avail = Math.floor((window.innerHeight - barH - top0) / k) - 24;
     const h = Math.max(240, avail) + 'px';
     if (p.style.maxHeight !== h) p.style.maxHeight = h;
   }

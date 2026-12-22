@@ -288,12 +288,22 @@
     el.style.top = (p.y + m.dy) + 'px';
     el.dataset.row = row;
     el.setAttribute('role', 'menu');
-    $$(el, '[data-n="<MenuItem>"]').forEach(it => { on(it, () => { closeMenu(); menuAction(txt(it), s, rb, row); }, txt(it)); it.setAttribute('role', 'menuitem'); });
+    ensureRetry(el);
+    const isErr = isError(s, rb);
+    $$(el, '[data-n="<MenuItem>"]').forEach(it => {
+      const label = txt(it);
+      if (label === 'Tekrar Dene' && !isErr) {
+        it.setAttribute('aria-disabled', 'true'); it.style.opacity = '0.4'; it.style.cursor = 'not-allowed';
+        it.addEventListener('click', e => e.stopPropagation());
+      } else on(it, () => { closeMenu(); menuAction(label, s, rb, row); }, label);
+      it.setAttribute('role', 'menuitem');
+    });
     s.appendChild(el);
     openMenu = el;
   }
   // İşlem menüsü seçenekleri: tasarımdaki durumlara geçiş
-  const ROWSTATE = JSON.parse(sessionStorage.getItem('rows') || '{}');
+  sessionStorage.removeItem('rows');
+  const ROWSTATE = {};
   const NEXT = {
     'İptal Et': () => ['İptal Edildi', 'remove'],
     'Test Gönderimini Başlat': () => ['Test Gönderildi'],
@@ -315,6 +325,18 @@
     const normal = ts.find(t => /^(Kaydedildi|Gönderime Hazır|Onaya Hazır|Gönderim Tamamlandı|Test Gönderildi)$/.test(txt(t)));
     return (s._colors = { red: red ? getComputedStyle(red).color : '#d92d20', normal: normal ? getComputedStyle(normal).color : '#121a2b' });
   }
+  function isError(s, rb) {
+    const t = statusCell(s, rb);
+    return !!t && getComputedStyle(t).color === colors(s).red;
+  }
+  // Menüde "Tekrar Dene" yoksa hata menüsündekini "Mesaj Detayı"nın altına ekle
+  function ensureRetry(menu) {
+    const items = $$(menu, '[data-n="<MenuItem>"]');
+    if (items.some(i => txt(i) === 'Tekrar Dene')) return;
+    const w = document.createElement('div'); w.innerHTML = D.menus['2102_12368'].html;
+    const src = $$(w, '[data-n="<MenuItem>"]').find(i => txt(i) === 'Tekrar Dene');
+    if (src && items[0]) items[0].after(src);
+  }
   function setStatus(s, rb, text, tone) {
     if (tone === 'remove') { rb.parentElement.style.display = 'none'; return; }
     const t = statusCell(s, rb); if (!t) return;
@@ -328,7 +350,6 @@
     const [text, tone] = f(tabKey);
     setStatus(s, rb, text, tone);
     (ROWSTATE[tabKey] = ROWSTATE[tabKey] || {})[row] = [text, tone || ''];
-    sessionStorage.setItem('rows', JSON.stringify(ROWSTATE));
   }
   function applyRows(s, tabKey) {
     colors(s);  // renkleri, hiçbir hücre değişmeden önce sabitle

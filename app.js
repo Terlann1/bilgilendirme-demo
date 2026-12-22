@@ -18,7 +18,7 @@
     Z = Math.min(1, document.documentElement.clientWidth / W);
     app.style.zoom = Z < 1 ? Z : '';
     const s = app.firstElementChild;
-    if (s) { const h = Math.max(+s.dataset.h0, Math.ceil(window.innerHeight / Z)); setHeight(s, h); app.style.height = h + 'px'; placeChrome(s); }
+    if (s) { const h = Math.max(+s.dataset.h0, Math.ceil(window.innerHeight / Z)); setHeight(s, h); app.style.height = h + 'px'; placeChrome(s); sizeSummary(s); }
     if (ov.classList.contains('on')) sizeDialog();
   }
   // Ekranı pencere yüksekliğine uzat (kenar çubuğu ve alt çubuk alta otursun)
@@ -113,7 +113,7 @@
     app.innerHTML = html;
     const s = app.firstElementChild;
     s.dataset.h0 = D.meta[id].h;
-    for (const step of [common, setup, align, stickyBar, pinChrome]) {
+    for (const step of [common, setup, align, stickyBar, pinChrome, stickySummary]) {
       try { if (step) step(s); } catch (err) { console.error(err); }
     }
     const ct = N(s, 'Content')[0];
@@ -206,6 +206,29 @@
     if (!bar) return;
     for (let e = bar.parentElement; e && e !== s.parentElement; e = e.parentElement) if (e.style.overflow === 'hidden') e.style.overflow = 'visible';
     Object.assign(bar.style, { position: 'sticky', bottom: '0', zIndex: 20 });
+  }
+
+  // Sihirbazdaki "Bildirim Özeti" paneli: kaydırırken üstte sabit, ekrana sığar, gerekirse kendi içinde kayar
+  const SUM_TOP = 88 + 24;   // üst çubuk + boşluk
+  function stickySummary(s) {
+    const p = N(s, /^Bildirim Özeti/)[0]; if (!p) return;
+    for (let e = p.parentElement; e && e !== s; e = e.parentElement) if (e.style.overflow === 'hidden') e.style.overflow = 'visible';
+    // Panelin kaydığı alan tüm içerik yüksekliği olsun; yan sütunlar kendi boylarında kalsın
+    const g = p.parentElement;
+    for (const c of g.children) if (c !== p && c.style.position !== 'absolute') { const h = c.offsetHeight; c.style.alignSelf = 'flex-start'; if (Math.abs(c.offsetHeight - h) > 1) c.style.height = h + 'px'; }
+    g.style.flexGrow = '1';
+    Object.assign(p.style, { position: 'sticky', top: SUM_TOP + 'px', alignSelf: 'flex-start', overflowY: 'auto', overscrollBehavior: 'contain' });
+    // Kenar çizgisi içerikle birlikte kaymasın: katman yerine panelin kendi gölgesi olarak çiz
+    const fsl = [...p.children].find(c => c.classList.contains('fs'));
+    if (fsl) { const cs = fsl.style; p.style.boxShadow = [`inset 0 0 0 ${parseFloat(cs.borderTopWidth) || 1}px ${cs.borderTopColor}`, p.style.boxShadow].filter(Boolean).join(','); fsl.remove(); }
+    for (const c of p.children) c.style.flexShrink = '0';
+    p.dataset.sticky = '1';
+  }
+  function sizeSummary(s) {
+    const p = s.querySelector('[data-sticky]'); if (!p) return;
+    const bar = N(s, 'Sayfa alt çubuğu')[0];
+    const avail = Math.floor(window.innerHeight / Z) - SUM_TOP - (bar ? bar.offsetHeight : 0) - 24;
+    p.style.maxHeight = Math.max(240, avail) + 'px';
   }
 
   // Sol menü ve üst çubuk kaydırırken yerinde kalsın

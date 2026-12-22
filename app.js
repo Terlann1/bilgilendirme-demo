@@ -309,10 +309,11 @@
     return cell ? $$(cell, '.t')[0] : null;
   }
   function colors(s) {
+    if (s._colors) return s._colors;
     const ts = $$(N(s, 'Data-Grid')[0] || s, '.t');
     const red = ts.find(t => { const m = getComputedStyle(t).color.match(/\d+/g); return m && +m[0] > 180 && +m[1] < 90; });
     const normal = ts.find(t => /^(Kaydedildi|Gönderime Hazır|Onaya Hazır|Gönderim Tamamlandı|Test Gönderildi)$/.test(txt(t)));
-    return { red: red ? getComputedStyle(red).color : '#d92d20', normal: normal ? getComputedStyle(normal).color : '#121a2b' };
+    return (s._colors = { red: red ? getComputedStyle(red).color : '#d92d20', normal: normal ? getComputedStyle(normal).color : '#121a2b' });
   }
   function setStatus(s, rb, text, tone) {
     if (tone === 'remove') { rb.parentElement.style.display = 'none'; return; }
@@ -330,6 +331,7 @@
     sessionStorage.setItem('rows', JSON.stringify(ROWSTATE));
   }
   function applyRows(s, tabKey) {
+    colors(s);  // renkleri, hiçbir hücre değişmeden önce sabitle
     // İptal edilen işlemler listelenmez
     N(s, /^R\d+Buttons$/).forEach(rb => { const t = statusCell(s, rb); if (t && /^İptal Edildi$/.test(txt(t))) rb.parentElement.style.display = 'none'; });
     const st = ROWSTATE[tabKey] || {};

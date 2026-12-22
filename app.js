@@ -18,7 +18,7 @@
     Z = Math.min(1, window.innerWidth / W);
     app.style.zoom = Z < 1 ? Z : '';
     const s = app.firstElementChild;
-    if (s) setHeight(s, Math.max(+s.dataset.h0, Math.ceil(window.innerHeight / Z)));
+    if (s) { setHeight(s, Math.max(+s.dataset.h0, Math.ceil(window.innerHeight / Z))); placeChrome(s); }
     if (ov.classList.contains('on')) sizeDialog();
   }
   // Ekranı pencere yüksekliğine uzat (kenar çubuğu ve alt çubuk alta otursun)
@@ -28,7 +28,7 @@
     if (!top) return;
     if (top.style.height) top.style.height = h + 'px';
     for (const c of top.children) {
-      if (/^Sidebar/.test(c.dataset.n || '')) c.style.height = h + 'px';
+      if (/^Sidebar/.test(c.dataset.n || '') && c.style.position !== 'fixed') c.style.height = h + 'px';
       if (c.dataset.n === 'Main' && /flex-direction:column/.test(c.getAttribute('style')) && /(^|;)height:/.test(c.getAttribute('style'))) c.style.height = h + 'px';
     }
   }
@@ -116,6 +116,7 @@
     if (setup) setup(s);
     align(s);
     stickyBar(s);
+    pinChrome(s);
     fit();
     window.scrollTo(0, 0);
     document.title = (title ? title + ' · ' : '') + 'Bilgilendirme Servisi';
@@ -179,6 +180,30 @@
     if (!bar) return;
     for (let e = bar.parentElement; e && e !== s.parentElement; e = e.parentElement) if (e.style.overflow === 'hidden') e.style.overflow = 'visible';
     Object.assign(bar.style, { position: 'sticky', bottom: '0', zIndex: 20 });
+  }
+
+  // Sol menü ve üst çubuk kaydırırken yerinde kalsın
+  function pinChrome(s) {
+    const top = kid(s, 'Frame 14747');
+    if (!top) return;
+    const side = [...top.children].find(c => /^Sidebar/.test(c.dataset.n || ''));
+    if (side) Object.assign(side.style, { position: 'fixed', top: '0', overflowY: 'auto', zIndex: 35 });
+    const bar = N(s, 'Topbar')[0];
+    if (!bar) return;
+    if (bar.parentElement === top) {
+      bar.dataset.x = parseFloat(bar.style.left) || 0;
+      Object.assign(bar.style, { position: 'fixed', top: '0', zIndex: 40 });
+    } else {
+      for (let e = bar.parentElement; e && e !== s; e = e.parentElement) if (e.style.overflow === 'hidden') e.style.overflow = 'visible';
+      Object.assign(bar.style, { position: 'sticky', top: '0', zIndex: 40 });
+    }
+  }
+  function placeChrome(s) {
+    const base = app.getBoundingClientRect().left / Z;
+    const side = N(s, /^Sidebar/).find(e => e.style.position === 'fixed');
+    if (side) { side.style.left = base + 'px'; side.style.height = Math.ceil(window.innerHeight / Z) + 'px'; }
+    const bar = N(s, 'Topbar').find(e => e.style.position === 'fixed');
+    if (bar) bar.style.left = (base + +bar.dataset.x) + 'px';
   }
 
   // ---------- ortak kabuk ----------

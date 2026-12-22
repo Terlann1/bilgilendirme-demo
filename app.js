@@ -490,8 +490,6 @@ textarea.dt-in{height:auto;min-height:150px;padding:14px 16px;line-height:24px;w
     navActive(s, 'Destek talepleri');
     pageHead(s, [['Anasayfa', '#/'], ['Destek Talepleri', '#/destek'], ['Yeni Talep']], 'Yeni Destek Talebi');
     const F = dtFrame(s, 'Talebiniz GİB Bilgilendirme Servisi destek ekibine iletilir. Bir gönderimle ilgiliyse gönderimi seçin; işlem kayıtları talebe otomatik eklenir.');
-    if (F.pt) F.pt.textContent = 'Talep Özeti';
-    if (F.badge) { F.badge.textContent = 'Taslak'; F.badge.style.width = 'auto'; F.badge.parentElement.style.width = 'auto'; }
     let pre = null; try { pre = JSON.parse(sessionStorage.getItem('dtPrefill') || 'null'); } catch (e) { }
     sessionStorage.removeItem('dtPrefill');
     const st = { kat: '', pri: 'Normal', g: -1, konu: '', acik: '', files: [] };
@@ -525,14 +523,9 @@ textarea.dt-in{height:auto;min-height:150px;padding:14px 16px;line-height:24px;w
     const $ = sel => F.form.querySelector(sel);
     const SAMPLE = [['ekran_goruntusu.png', '248 KB'], ['alici_listesi_duzeltilmis.xlsx', '1,1 MB'], ['hata_kaydi.pdf', '96 KB'], ['operator_raporu.pdf', '312 KB'], ['not.txt', '2 KB']];
     // özet paneli
-    F.panel.insertAdjacentHTML('beforeend', `<div class="dt-sc" id="dt-s1"></div><div class="dt-sc" id="dt-s2"></div><div class="dt-sc" id="dt-s3"></div>`);
-    const P = id => F.panel.querySelector('#' + id);
-    const sum = () => {
-      const g = st.g >= 0 ? GONDERIMLER[st.g] : null;
-      P('dt-s1').innerHTML = `<h4>Talep</h4><dl><div><dt>Kategori</dt><dd class="${st.kat ? '' : 'mut'}">${st.kat || 'Seçilmedi'}</dd></div><div><dt>Öncelik</dt><dd>${priHtml(st.pri)}</dd></div><div><dt>Konu</dt><dd class="${st.konu ? '' : 'mut'}">${esc(st.konu) || 'Henüz yazılmadı'}</dd></div></dl>`;
-      P('dt-s2').innerHTML = `<h4>İlgili Gönderim</h4>` + (g ? `<dl><div><dt>Gönderim</dt><dd>${esc(g.ad)}</dd></div><div><dt>Şablon Kodu</dt><dd>${g.kod}</dd></div><div><dt>Durum</dt><dd style="color:${g.err ? '#d32f2f' : '#121a2b'}">${esc(g.durum)}</dd></div></dl>` : `<p>Talep bir gönderimle ilişkilendirilmedi.</p>`);
-      P('dt-s3').innerHTML = `<h4>Yanıt Süresi</h4><p><b style="color:#121a2b">${st.pri}</b> öncelikli talepler için hedef ilk yanıt süresi <b style="color:#121a2b">${DT_SLA[st.pri]}</b>.<br>Destek ekibi hafta içi 08:30–17:30 arasında çalışır.</p>`;
-    };
+    // Yeni talepte özet paneli yok: form tüm genişliği kullanır
+    F.panel.remove();
+    const sum = () => { };
     const files = () => {
       const box = $('.dt-files');
       const g = st.g >= 0 ? GONDERIMLER[st.g] : null;
@@ -540,7 +533,7 @@ textarea.dt-in{height:auto;min-height:150px;padding:14px 16px;line-height:24px;w
         st.files.map((f, i) => `<div class="dt-file"><span class="fi">${DT_ICON.file}</span><span><div class="nm">${f[0]}</div><div class="sz">${f[1]}</div></span><button type="button" class="x" data-i="${i}" aria-label="${f[0]} dosyasını kaldır">${DT_ICON.x}</button></div>`).join('');
       box.querySelectorAll('.x').forEach(b => b.addEventListener('click', () => { st.files.splice(+b.dataset.i, 1); files(); relayout(); }));
     };
-    const relayout = () => { regrow(s, [F.form, F.panel]); fit(); };
+    const relayout = () => { regrow(s, [F.form]); fit(); };
     const kat = $('#dt-kat'), g = $('#dt-g'), konu = $('#dt-konu'), acik = $('#dt-acik');
     const ph = () => kat.classList.toggle('ph', !kat.value);
     ph();

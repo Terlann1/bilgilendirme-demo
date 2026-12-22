@@ -86,7 +86,7 @@
   }, JSON.parse(sessionStorage.getItem('wiz') || '{}'));
   const save = () => sessionStorage.setItem('wiz', JSON.stringify(S));
   function resetWizard() {
-    Object.assign(S, { mode: 'sablon', sel: false, up3: 'empty', up4: 'empty', src3: 0, src4: 0, reached: 1, baslik: null, aciklama: null, icerik: null, operator: null, tarih: null, saat: null });
+    Object.assign(S, { mode: 'sablon', sel: false, up3: 'empty', up4: 'empty', src3: 0, src4: 0, reached: 1, tpl: null, baslikEdited: false, baslik: null, aciklama: null, icerik: null, operator: null, tarih: null, saat: null });
     save();
   }
 
@@ -615,10 +615,59 @@
       if (fix) on(radio(fix), () => { S.mode = 'sabit'; save(); wizard(1); }, 'Sabit Metinli Gönderim Oluştur');
       const sel = T(s, /^(Şablon seçiniz|Beyanname Hatırlatması \(#SBL-SMS-012\))$/)[0];
       if (sel && S.mode === 'sablon') on(up(sel, x => x.dataset.n === 'Input', 3) || host(sel), () => { S.sel = true; save(); wizard(1); }, 'Şablon seç');
-      T(s, 'Detay').forEach(e => on(up(e, x => x.dataset.n === 'Single_Button' && x.parentElement.dataset.n === 'Single_Button', 4) || host(e), openDialog, 'Şablon detayı'));
+      templatePicker(s);
     }
     if (step === 2) contentStep(s);
     if (step === 3 || step === 4) uploadStep(s, step);
+  }
+
+  // Şablon listesi: tek seçim (satır başında seçim düğmesi), Detay penceresinden de seçilebilir
+  function templatePicker(s) {
+    const list = N(s, 'Şablon listesi')[0]; if (!list) return;
+    const rows = $$(list, '[data-n="row1"]');
+    if (!rows.length) return;
+    const on_ = N(s, 'Frame 14754')[0], off_ = N(s, 'Frame 14755')[0];
+    const radioOn = on_ && on_.firstElementChild.outerHTML, radioOff = off_ && off_.firstElementChild.outerHTML;
+    const cellsOf = row => [...row.children].filter(c => c.classList.contains('b'));
+    const titleOf = row => $$(row.children[0], '.t')[0];
+    const codeOf = row => txt($$(row.children[1], '.t')[0]);
+    const sel = rows.findIndex(r => getComputedStyle(r.children[0]).backgroundColor !== 'rgb(255, 255, 255)');
+    const LOOK = {
+      on: { bg: getComputedStyle(rows[sel].children[0]).backgroundColor, color: getComputedStyle(titleOf(rows[sel])).color },
+      off: { bg: getComputedStyle(rows[(sel + 1) % rows.length].children[0]).backgroundColor, color: getComputedStyle(titleOf(rows[(sel + 1) % rows.length])).color }
+    };
+    const input = N(s, 'Input').map(i => $$(i, '.t')[0]).find(Boolean);
+    list.setAttribute('role', 'radiogroup'); list.setAttribute('aria-label', 'Şablon seçimi (yalnızca bir şablon seçilebilir)');
+    rows.forEach((row, i) => {
+      const c0 = row.children[0];
+      const pl = parseFloat(getComputedStyle(c0).paddingLeft);
+      c0.style.paddingLeft = (pl + 32) + 'px';
+      const rd = document.createElement('span');
+      rd.className = 'tpl-rd'; rd.style.cssText = `position:absolute;left:${pl}px;top:50%;margin-top:-10px;width:20px;height:20px`;
+      c0.appendChild(rd);
+      row.setAttribute('role', 'radio'); row.setAttribute('aria-label', txt(titleOf(row)));
+      on(row, () => pick(i), txt(titleOf(row)));
+      row.setAttribute('role', 'radio');
+      const det = T(row, 'Detay')[0];
+      if (det) {
+        const btn = up(det, x => x.dataset.n === 'Single_Button' && x.parentElement.dataset.n === 'Single_Button', 4) || host(det);
+        on(btn, () => openDialog(() => pick(i)), txt(titleOf(row)) + ' şablon detayı');
+      }
+    });
+    function pick(i) {
+      rows.forEach((row, j) => {
+        const L = j === i ? LOOK.on : LOOK.off;
+        cellsOf(row).forEach(c => { c.style.background = L.bg; });
+        titleOf(row).style.color = L.color;
+        row.querySelector('.tpl-rd').innerHTML = (j === i ? radioOn : radioOff).replace(/^<div class="[^"]*"/, '<div class="b" ').replace(/style="[^"]*"/, 'style="width:20px;height:20px;position:relative"');
+        row.setAttribute('aria-checked', j === i);
+      });
+      const name = txt(titleOf(rows[i]));
+      if (input) input.textContent = `${name} (${codeOf(rows[i])})`;
+      if (S.tpl !== i) { S.tpl = i; if (!S.baslikEdited) S.baslik = name; }
+      S.sel = true; save();
+    }
+    pick(S.tpl != null ? S.tpl : sel);
   }
 
   // Kullanıcının girdiği değerleri tüm adımlardaki özet/alanlara uygula
@@ -664,7 +713,7 @@
       if (S[key] != null) e.textContent = S[key];
       const f = editable(e, { area, label: key });
       f.addEventListener('input', () => {
-        S[key] = f.value; save();
+        S[key] = f.value; if (key === 'baslik') S.baslikEdited = true; save();
         N(s, /^Bildirim Özeti/).forEach(sc => { const tgt = sc.querySelector(`[data-sync="${key}"]`); if (tgt) tgt.textContent = f.value; });
         if (key === 'icerik') counter(f.value);
       });
@@ -779,7 +828,8 @@
   }
 
   // ---------- şablon detay penceresi ----------
-  function openDialog() {
+  function openDialog(onPick) {
+    if (typeof onPick !== 'function') onPick = null;
     ov.querySelector('.dim').style.background = D.dialog.dim;
     const box = ov.querySelector('.box');
     box.innerHTML = D.dialog.html;
@@ -788,7 +838,7 @@
     const dl = box.firstElementChild;
     $$(dl, '.t').filter(e => /bilgisi girin$/.test(txt(e))).forEach(e => editable(e, { placeholder: true }));
     T(dl, 'Kapat').forEach(e => on(host(e), closeDialog, 'Kapat'));
-    T(dl, 'Bu Şablonu Seç').forEach(e => on(host(e), () => { closeDialog(); S.sel = true; save(); }, 'Bu Şablonu Seç'));
+    T(dl, 'Bu Şablonu Seç').forEach(e => on(host(e), () => { closeDialog(); S.sel = true; save(); if (onPick) onPick(); }, 'Bu Şablonu Seç'));
     const head = N(dl, 'Container')[0];
     if (head) { const x = [...head.querySelectorAll('.v')].pop(); if (x) on(x, closeDialog, 'Kapat'); }
     ov.querySelector('.dim').onclick = closeDialog;

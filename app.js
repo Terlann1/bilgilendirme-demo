@@ -732,7 +732,7 @@
     const start = () => {
       if (S[k] === 'check') return;
       S[k] = 'check';
-      prog.style.display = '';
+      prog.style.display = 'flex';
       const bar = N(prog, 'Rectangle')[0], pct = T(prog, /^%\d+/)[0], spin = N(prog, 'icon/load')[0];
       if (spin) spin.classList.add('spin');
       const total = step === 3 ? 2600 : 2000, t0 = performance.now();

@@ -1099,7 +1099,7 @@ textarea.dt-in{height:auto;min-height:150px;padding:14px 16px;line-height:24px;w
   }
   function menuAction(label, s, rb, row) {
     const tabKey = (location.hash.split('/')[2] || '');
-    if (label === 'Mesaj Detayı') return openDialog();
+    if (label === 'Mesaj Detayı') return openMsgDialog(s, rb);
     if (label === 'Destek Talebi Oluştur') {
       const cells = [...rb.parentElement.children], st = statusCell(s, rb);
       sessionStorage.setItem('dtPrefill', JSON.stringify({ ad: cells[0] ? txt(cells[0]) : '', durum: st ? txt(st) : '' }));
@@ -1489,6 +1489,85 @@ textarea.dt-in{height:auto;min-height:150px;padding:14px 16px;line-height:24px;w
   }
 
   // ---------- şablon detay penceresi ----------
+
+  // ----- Mesaj Detayı: satırdaki gönderime göre doldurulan çekmece -----
+  const MSG_TPL = {
+    'Beyanname Hatırlatması': { kod: '#SBL-SMS-012', metin: "Sayın {unvan}, {donem} dönemi beyannamenizin son verilme tarihi {tarih}'dir. GİB", p: [['unvan', 'Alıcı dosyası', 'Uğur Uçar'], ['donem', 'Sabit değer', 'Aralık 2026'], ['tarih', 'Sabit değer', '26.01.2027']], alici: '8.395', op: 'Turkcell', plan: '26 Aralık 2026 Cuma 10:00', olus: '18.12.2026 14:22' },
+    'Vadesi Geçmiş Borç Bildirimi': { kod: '#SBL-SMS-009', metin: 'Sayın {unvan}, {tutar} TL vadesi geçmiş {vergi_turu} borcunuz bulunmaktadır. Detaylı bilgi: dijital.gib.gov.tr GİB', p: [['unvan', 'Alıcı dosyası', 'Bir Uçar'], ['tutar', 'Alıcı dosyası', '12.450,00'], ['vergi_turu', 'Sabit değer', 'KDV']], alici: '3.120', op: 'Vodafone', plan: '27 Aralık 2026 Cumartesi 11:00', olus: '17.12.2026 09:41' },
+    'Ödeme Son Gün Hatırlatması': { kod: '#SBL-SMS-007', metin: '{donem} dönemi {vergi_turu} ödemenizin son günü {tarih}. Ödemelerinizi dijital.gib.gov.tr üzerinden yapabilirsiniz. GİB', p: [['donem', 'Sabit değer', 'Kasım 2026'], ['vergi_turu', 'Sabit değer', 'Gelir Vergisi'], ['tarih', 'Sabit değer', '31.12.2026']], alici: '12.840', op: 'TurkTelekom', plan: '29 Aralık 2026 Pazartesi 09:30', olus: '16.12.2026 16:05' },
+    'Yapılandırma Duyurusu': { kod: '#SBL-SMS-004', metin: 'Sayın {unvan}, {kanun_no} sayılı Kanun kapsamında yapılandırma başvuruları {tarih} tarihine kadar devam etmektedir. GİB', p: [['unvan', 'Alıcı dosyası', 'İki Uçar'], ['kanun_no', 'Sabit değer', '7524'], ['tarih', 'Sabit değer', '31.01.2027']], alici: '25.600', op: 'Turkcell', plan: '2 Ocak 2027 Cuma 10:00', olus: '12.12.2026 11:18' },
+    'KDV Beyan Hatırlatması': { kod: '#SBL-SMS-015', metin: 'Sayın {unvan}, {donem} dönemi KDV beyannamenizi {tarih} tarihine kadar vermeyi unutmayınız. GİB', p: [['unvan', 'Alıcı dosyası', 'Üç Uçar'], ['donem', 'Sabit değer', 'Aralık 2026'], ['tarih', 'Sabit değer', '28.01.2027']], alici: '6.710', op: 'Vodafone', plan: '5 Ocak 2027 Pazartesi 10:00', olus: '15.12.2026 13:30' },
+    'e-Tebligat Bilgilendirme': { kod: '#SBL-SMS-018', metin: 'Sayın {unvan}, adınıza {tarih} tarihinde e-Tebligat gönderilmiştir. Görüntülemek için dijital.gib.gov.tr adresini ziyaret ediniz. GİB', p: [['unvan', 'Alıcı dosyası', 'Dört Uçar'], ['tarih', 'Sabit değer', '22.12.2026']], alici: '1.940', op: 'TurkTelekom', plan: 'Hemen gönderilecek', olus: '21.12.2026 17:12' }
+  };
+  function msgTimeline(durum, err, m) {
+    const ev = [['Gönderim oluşturuldu', m.olus, 'Ahmet Demir'], ['Alıcı listesi kontrol edildi', m.olus, `${m.alici} geçerli alıcı`]];
+    const d = durum.toLocaleLowerCase('tr');
+    if (/test gönderildi|onaya|onaylan|gönderim|gönderildi|teste hazır|hazır/.test(d) || err) ev.push(['Test gönderimi yapıldı', m.olus, '12 test alıcısı, hata yok']);
+    const n = (/(\d)\.\s*onaya/.exec(d) || [])[1];
+    if (n) for (let i = 1; i <= +n; i++) ev.push([`${i}. onaya sunuldu`, m.olus, i < +n ? `${i}. onay verildi` : 'Onay bekleniyor']);
+    if (/onaya hazır/.test(d)) ev.push(['Onaya hazır', m.olus, 'Onaya gönderilmeyi bekliyor']);
+    if (err) ev.push([durum.replace(/\.$/, ''), 'Bugün', 'Tekrar Dene ile işlemi yeniden başlatabilir ya da destek talebi oluşturabilirsiniz', 1]);
+    else if (!n && !/onaya hazır/.test(d)) ev.push([durum, 'Bugün', '']);
+    return ev;
+  }
+  function openMsgDialog(s, rb) {
+    const cells = [...rb.parentElement.children];
+    const ad = cells[0] ? txt(cells[0]) : '';
+    const stc = statusCell(s, rb), durum = stc ? txt(stc) : '';
+    const err = isError(s, rb), stColor = stc ? getComputedStyle(stc).color : '#121a2b';
+    const m = MSG_TPL[ad] || { kod: '#SBL-SMS-000', metin: ad, p: [], alici: '—', op: 'Turkcell', plan: '—', olus: '—' };
+    openDialog();
+    const dl = ov.querySelector('.box').firstElementChild;
+    const title = $$(dl, '.t').find(t => txt(t) === 'Şablon Detayı'); if (title) title.textContent = 'Mesaj Detayı';
+    const al = N(dl, 'Alert-p')[0];
+    if (al) { al.textContent = err ? 'Bu gönderimde hata oluştu. Aşağıdaki işlem geçmişinden ayrıntıları görebilir, işlemi yeniden başlatabilirsiniz.' : 'Gönderimin içeriği, kullanılan parametreler ve işlem geçmişi aşağıda yer alır.'; al.style.width = 'auto'; al.style.flex = '1 1 0'; }
+    const forms = N(dl, 'Form'), tplCard = forms[0] && forms[0].firstElementChild;
+    const lab0 = T(dl, 'ID')[0], val0 = lab0 && lab0.nextElementSibling;
+    const clean = st => (st || '').replace(/(^|;)\s*(height|width|white-space)\s*:[^;]*/g, '$1');
+    const LS = clean(lab0 && lab0.getAttribute('style')), VS = clean(val0 && val0.getAttribute('style'));
+    const item = (l, v, extra) => `<div style="display:flex;flex-direction:column;gap:4px;min-width:0"><div class="t" style="${LS};width:auto;white-space:nowrap">${esc(l)}</div><div class="t" style="${VS};width:auto;white-space:normal;${extra || ''}">${v}</div></div>`;
+    const hi = t => esc(t).replace(/\{(\w+)\}/g, '<b style="color:#2752a9;font-weight:600">{$1}</b>');
+    const sample = m.metin.replace(/\{(\w+)\}/g, (x, k) => { const p = m.p.find(q => q[0] === k); return p ? p[2] : x; });
+    const sections = [
+      ['Gönderim Bilgileri', `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px 24px;align-self:stretch">${[
+        item('Gönderim Adı', esc(ad)), item('Şablon Kodu', m.kod), item('Kanal', 'SMS'),
+        item('Durum', esc(durum), `color:${stColor};font-weight:600`), item('Operatör', m.op), item('Planlanan Gönderim', m.plan),
+        item('Alıcı Sayısı', m.alici), item('Oluşturan', 'Ahmet Demir'), item('Oluşturulma', m.olus)].join('')}</div>`],
+      ['Mesaj İçeriği', `<div style="display:flex;flex-direction:column;gap:16px;align-self:stretch">
+        ${item('Şablon Metni', hi(m.metin))}
+        <div style="display:flex;flex-direction:column;gap:8px"><div class="t" style="${LS};width:auto">Örnek Mesaj</div>
+          <div style="align-self:flex-start;max-width:560px;padding:12px 16px;border-radius:16px 16px 16px 4px;background:#ebf2ff;font:400 15px/22px Inter,sans-serif;color:#121a2b">${esc(sample)}</div>
+          <div style="font:500 13px/16px Inter,sans-serif;color:#5f6b7e">${sample.length} / 160 karakter · ${Math.max(1, Math.ceil(sample.length / 160))} SMS</div></div></div>`],
+      ['Parametreler', m.p.length ? `<div style="align-self:stretch;border:1px solid #ebebee;border-radius:8px;overflow:hidden"><table style="width:100%;border-collapse:collapse;font:400 14px/20px 'Roboto Flex',sans-serif;letter-spacing:.46px">
+          <thead><tr>${['Parametre', 'Kaynak', 'Örnek Değer'].map(h => `<th style="background:#ebf2ff;color:#3561b9;font-weight:700;text-align:left;padding:10px 16px;border-bottom:1px solid #dadada">${h}</th>`).join('')}</tr></thead>
+          <tbody>${m.p.map(p => `<tr><td style="padding:12px 16px;border-top:1px solid #ebebee;color:#2752a9;font-weight:600">{${p[0]}}</td><td style="padding:12px 16px;border-top:1px solid #ebebee">${p[1]}</td><td style="padding:12px 16px;border-top:1px solid #ebebee">${esc(p[2])}</td></tr>`).join('')}</tbody></table></div>` : '<div class="t" style="' + VS + '">Bu mesajda parametre kullanılmıyor.</div>'],
+      ['İşlem Geçmişi', `<ol style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;align-self:stretch">${msgTimeline(durum, err, m).map((e, i, a) => `
+        <li style="display:flex;gap:14px;position:relative;padding-bottom:${i < a.length - 1 ? 18 : 0}px">
+          ${i < a.length - 1 ? '<span style="position:absolute;left:7px;top:18px;bottom:0;width:2px;background:#dbe3f0"></span>' : ''}
+          <span style="flex:none;width:16px;height:16px;border-radius:50%;margin-top:2px;background:${e[3] ? '#d32f2f' : i === a.length - 1 ? '#2752a9' : '#9fb3e0'};box-shadow:0 0 0 3px ${e[3] ? '#fde4e4' : '#e6eefc'}"></span>
+          <span style="display:flex;flex-direction:column;gap:2px"><b style="font:600 15px/20px Inter,sans-serif;color:${e[3] ? '#d32f2f' : '#121a2b'}">${esc(e[0])}</b><span style="font:500 13px/18px Inter,sans-serif;color:#5f6b7e">${esc(e[1])}${e[2] ? ' · ' + esc(e[2]) : ''}</span></span></li>`).join('')}</ol>`]
+    ];
+    const wrap = forms[0] && forms[0].parentElement;
+    forms.forEach(f => f.remove());
+    if (tplCard && wrap) sections.forEach(([h, body]) => {
+      const f = document.createElement('div'); f.setAttribute('style', forms[0].getAttribute('style')); Object.assign(f.style, { height: 'auto', width: 'auto', alignSelf: 'stretch' });
+      const c = tplCard.cloneNode(true); c.style.height = 'auto';
+      const ht = $$(c.firstElementChild, '.t')[0]; if (ht) { ht.textContent = h; ht.style.width = 'auto'; }
+      const bodyBox = [...c.children].filter(x => !x.classList.contains('fs'))[1];
+      if (bodyBox) { bodyBox.style.height = 'auto'; [...bodyBox.children].filter(x => !x.classList.contains('fs')).forEach(x => x.remove()); bodyBox.insertAdjacentHTML('afterbegin', body); }
+      f.appendChild(c); wrap.appendChild(f);
+    });
+    // Alt çubuk: hata varsa Tekrar Dene, yoksa yalnızca Kapat
+    const pick = T(dl, 'Bu Şablonu Seç')[0], pickBtn = pick && host(pick);
+    if (pickBtn) {
+      if (!err) pickBtn.style.visibility = 'hidden';
+      else {
+        const nb = pickBtn.cloneNode(true); delete nb.dataset.wired; pickBtn.replaceWith(nb);
+        const t = T(nb, 'Bu Şablonu Seç')[0]; t.textContent = 'Tekrar Dene'; t.style.width = 'auto';
+        on(nb, () => { closeDialog(); menuAction('Tekrar Dene', s, rb, rb.parentElement); }, 'Tekrar Dene');
+      }
+    }
+  }
   function openDialog(onPick) {
     if (typeof onPick !== 'function') onPick = null;
     ov.querySelector('.dim').style.background = D.dialog.dim;

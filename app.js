@@ -86,7 +86,7 @@
   }, JSON.parse(sessionStorage.getItem('wiz') || '{}'));
   const save = () => sessionStorage.setItem('wiz', JSON.stringify(S));
   function resetWizard() {
-    Object.assign(S, { mode: 'sablon', sel: false, up3: 'empty', up4: 'empty', src3: 0, src4: 0, baslik: null, aciklama: null, icerik: null, operator: null, tarih: null, saat: null });
+    Object.assign(S, { mode: 'sablon', sel: false, up3: 'empty', up4: 'empty', src3: 0, src4: 0, reached: 1, baslik: null, aciklama: null, icerik: null, operator: null, tarih: null, saat: null });
     save();
   }
 
@@ -116,6 +116,8 @@
     for (const step of [common, setup, align, stickyBar, pinChrome]) {
       try { if (step) step(s); } catch (err) { console.error(err); }
     }
+    const ct = N(s, 'Content')[0];
+    if (ct && ct.scrollHeight > ct.clientHeight + 1) s.dataset.h0 = +s.dataset.h0 + (ct.scrollHeight - ct.clientHeight);
     fit();
     window.scrollTo(0, 0);
     document.title = (title ? title + ' · ' : '') + 'Bilgilendirme Servisi';
@@ -345,7 +347,86 @@
     else if (step === 2) id = P[2];
     else if (step === 3) id = S.up3 === 'done' ? P[3] : P['3c'];
     else id = S.up4 === 'done' ? P[4] : P['4c'];
-    show(id, s => wizSetup(s, step), 'Yeni Bildirim Oluştur');
+    S.reached = Math.max(S.reached || 1, step); save();
+    const R = REF[S.mode];
+    const need = new Set([R.stepDone, R.stepWait, ...R.stepCur, ...Object.values(R.cards).flatMap(o => Object.values(o))]);
+    Promise.all([...need].map(load)).then(htmls => {
+      const docs = {}; [...need].forEach((id, i) => { const t = document.createElement('template'); t.innerHTML = htmls[i]; docs[id] = t.content; });
+      show(id, s => { rebuildProgress(s, step, docs); wizSetup(s, step); }, 'Yeni Bildirim Oluştur');
+    });
+  }
+
+  // Adım göstergesi ve özet paneli: ilerlenen adımlar her zaman dolu/tamamlandı görünsün
+  const REF = {
+    sablon: {
+      cards: {
+        'Özet · Gönderim': { cur: '2102_4184', done: '2102_6416' },
+        'Özet · İçerik': { wait: '2102_4184', cur: '2102_6416', done: '2102_7433' },
+        'Özet · Alıcılar': { wait: '2102_4184', curC: '2102_7433', curD: '2102_7817', done: '2102_8815' },
+        'Özet · Test Grubu': { wait: '2102_4184', curC: '2102_8429', curD: '2102_8815' }
+      },
+      stepDone: '2102_8815', stepWait: '2102_4184', stepCur: ['2102_4184', '2102_6416', '2102_7433', '2102_8815']
+    },
+    sabit: {
+      cards: {
+        'Özet · Gönderim': { cur: '2102_7105', done: '2102_9429' },
+        'Özet · İçerik': { wait: '2102_7105', cur: '2102_9429', done: '2102_9845' },
+        'Özet · Alıcılar': { wait: '2102_7105', curC: '2102_9845', curD: '2102_10224', done: '2102_11217' },
+        'Özet · Test Grubu': { wait: '2102_7105', curC: '2102_10836', curD: '2102_11217' }
+      },
+      stepDone: '2102_11217', stepWait: '2102_7105', stepCur: ['2102_7105', '2102_9429', '2102_9845', '2102_11217']
+    }
+  };
+  function completed(k) {
+    if (k === 1) return S.reached > 1;
+    if (k === 2) return S.reached > 2;
+    if (k === 3) return S.up3 === 'done';
+    return S.up4 === 'done';
+  }
+  const pick = (doc, sel) => { const e = doc.querySelector(sel); return e ? e.cloneNode(true) : null; };
+  function rebuildProgress(s, step, docs) {
+    const R = REF[S.mode];
+    // özet kartları
+    const panel = N(s, /^Bildirim Özeti/)[0];
+    const names = ['Özet · Gönderim', 'Özet · İçerik', 'Özet · Alıcılar', 'Özet · Test Grubu'];
+    names.forEach((name, i) => {
+      const k = i + 1, src = R.cards[name], here = panel && kid(panel, name);
+      if (!here) return;
+      let id, makeDone = false;
+      if (k === step) id = src.cur || (S['up' + k] === 'done' ? src.curD : src.curC);
+      else if (completed(k)) { id = src.done || src.curD; makeDone = !src.done; }
+      else id = src.wait;
+      const doc = docs[id]; if (!doc) return;
+      const card = pick(doc, `[data-n^="Bildirim Özeti"] > [data-n="${name}"]`); if (!card) return;
+      if (makeDone) {
+        // Test Grubu tamamlandı görünümü: "Devam Ediyor" rozeti yerine Düzenle bağlantısı
+        const donor = docs[R.cards['Özet · Alıcılar'].done].querySelector('[data-n^="Bildirim Özeti"] > [data-n="Özet · Alıcılar"] > [data-n="Başlık"]');
+        const head = kid(card, 'Başlık');
+        if (donor && head && head.lastElementChild) head.lastElementChild.replaceWith(donor.lastElementChild.cloneNode(true));
+      }
+      here.replaceWith(card);
+    });
+    // adım göstergesi
+    const ol = N(s, 'Ordered List')[0];
+    if (!ol) return;
+    const items = [...ol.children];
+    const srcItem = (id, idx) => { const o = docs[id] && docs[id].querySelector('[data-n="Ordered List"]'); return o && o.children[idx] ? o.children[idx].cloneNode(true) : null; };
+    for (let k = 1; k <= 4; k++) {
+      const idx = (k - 1) * 2;
+      let node;
+      if (k === step) node = srcItem(R.stepCur[k - 1], idx);
+      else if (completed(k)) {
+        node = srcItem(R.stepDone, Math.min(idx, 4));
+        if (node && k === 4) { // 4. adımın tamamlandı hali tasarımda yok: 3. adımınkinden türet
+          const ts = $$(node, '.t'); if (ts[0]) ts[0].textContent = '4'; if (ts[1]) ts[1].textContent = 'Test';
+        }
+      } else node = srcItem(R.stepWait, k === 1 ? 0 : idx);
+      if (node && items[idx]) items[idx].replaceWith(node);
+      if (k < 4 && items[idx + 1]) {
+        const line = (completed(k) || k === step) ? srcItem(R.stepDone, idx + 1) : srcItem(R.stepWait, 5);
+        if (line) items[idx + 1].replaceWith(line);
+      }
+    }
   }
 
   function navButtons(s, step) {
@@ -401,6 +482,9 @@
       scope.forEach(sc => T(sc, d[k]).forEach(e => { e.textContent = S[k]; }));
     }
     if (S.tarih || S.saat) scope.forEach(sc => T(sc, /^26 Aralık 2026 Cuma 10:00$/).forEach(e => { e.textContent = when().long; }));
+    const SRC = ['Excel Dosyası', 'DWH Tablosu', 'Postgre Tablosu'];
+    N(s, 'Özet · Alıcılar').forEach(card => T(card, 'Excel Dosyası').forEach(x => { x.textContent = SRC[S.src3 || 0]; }));
+    N(s, 'Özet · Test Grubu').forEach(card => T(card, 'Excel Dosyası').forEach(x => { x.textContent = SRC[S.src4 || 0]; }));
   }
 
   const GUN = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
@@ -423,7 +507,7 @@
   function contentStep(s) {
     const d = DEF[S.mode];
     const field = (val, key, area) => {
-      const e = T(s, S[key] != null ? S[key] : val).find(x => up(x, y => y.dataset && y.dataset.n === 'Options', 2));
+      const e = T(s, val).find(x => up(x, y => y.dataset && y.dataset.n === 'Options', 2));
       if (!e) return null;
       if (S[key] != null) e.textContent = S[key];
       const f = editable(e, { area, label: key });
@@ -432,7 +516,7 @@
         N(s, /^Bildirim Özeti/).forEach(sc => { const tgt = sc.querySelector(`[data-sync="${key}"]`); if (tgt) tgt.textContent = f.value; });
         if (key === 'icerik') counter(f.value);
       });
-      N(s, /^Bildirim Özeti/).forEach(sc => T(sc, S[key] != null ? S[key] : val).forEach(t => t.dataset.sync = key));
+      N(s, /^Bildirim Özeti/).forEach(sc => T(sc, S[key] != null ? S[key] : val).forEach(t => { t.dataset.sync = key; }));
       return f;
     };
     field(d.baslik, 'baslik');
@@ -443,7 +527,7 @@
 
     // açılır seçimler: yerel seçim listesi görünmez katman olarak
     const select = (cur, key, opts) => {
-      const e = T(s, S[key] || cur)[0]; if (!e) return;
+      const e = T(s, cur)[0]; if (!e) return;
       const box = up(e, y => y.dataset && y.dataset.n === 'Options', 2); if (!box) return;
       if (S[key]) e.textContent = S[key];
       const sel = document.createElement('select');

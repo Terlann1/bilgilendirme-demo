@@ -222,7 +222,32 @@
     const fsl = [...p.children].find(c => c.classList.contains('fs'));
     if (fsl) { const cs = fsl.style; p.style.boxShadow = [`inset 0 0 0 ${parseFloat(cs.borderTopWidth) || 1}px ${cs.borderTopColor}`, p.style.boxShadow].filter(Boolean).join(','); fsl.remove(); }
     for (const c of p.children) c.style.flexShrink = '0';
+    // Başlık sabit kalsın, kartlar kendi kutusunda kaysın; kaydırma çubuğu kartın iç boşluğunda dursun
+    const cs = getComputedStyle(p);
+    const padR = parseFloat(cs.paddingRight) || 24;
+    const body = document.createElement('div');
+    body.className = 'sum-scroll';
+    const head = kid(p, 'Başlık');
+    [...p.children].filter(c => c !== head).forEach(c => body.appendChild(c));
+    const inset = Math.round(padR / 2);
+    Object.assign(body.style, { display: 'flex', flexDirection: 'column', rowGap: cs.rowGap, alignSelf: 'stretch', flex: '1 1 auto', minHeight: '0', overflowY: 'auto', overscrollBehavior: 'contain', position: 'relative', marginRight: -inset + 'px', paddingRight: (inset - 6) + 'px' });
+    p.appendChild(body);
+    Object.assign(p.style, { overflowY: 'hidden', overflow: 'hidden' });
     p.dataset.sticky = '1';
+    if (!document.getElementById('sum-css')) {
+      const st = document.createElement('style'); st.id = 'sum-css';
+      st.textContent = '.sum-scroll::-webkit-scrollbar{width:6px}.sum-scroll::-webkit-scrollbar-track{background:transparent}.sum-scroll::-webkit-scrollbar-thumb{background:#c9d4e6;border-radius:3px}.sum-scroll::-webkit-scrollbar-thumb:hover{background:#a9b8d2}@supports (-moz-appearance:none){.sum-scroll{scrollbar-width:thin;scrollbar-color:#c9d4e6 transparent}}';
+      document.head.appendChild(st);
+    }
+    // Bulunulan adımın kartı görünmüyorsa panel içinde ona kaydır
+    const m = /Adım\s*(\d)/.exec(head ? head.textContent : ''), stepNo = m ? +m[1] : 0;
+    const card = [...body.children].filter(c => /^Özet/.test(c.dataset.n || ''))[stepNo - 1];
+    if (card) setTimeout(() => {
+      const top = card.offsetTop, bot = top + card.offsetHeight, vt = body.scrollTop, vb = vt + body.clientHeight;
+      if (top >= vt && bot <= vb) return;
+      const to = card.offsetHeight > body.clientHeight || top < vt ? top : bot - body.clientHeight;
+      body.scrollTo({ top: Math.max(0, to), behavior: 'smooth' });
+    }, 250);
   }
   function sizeSummary(s) {
     const p = s.querySelector('[data-sticky]'); if (!p) return;

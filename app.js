@@ -1151,6 +1151,15 @@ textarea.dt-in{height:auto;min-height:150px;padding:14px 16px;line-height:24px;w
   }
 
   // ---------- yeni bildirim sihirbazı ----------
+  // 1. adımın Figma çerçevesinde başlık "SMS" + ikon; diğer adımlar gibi "Yeni Bildirim Oluştur" olsun
+  function wizTitle(s) {
+    N(s, 'Başlık').forEach(b => {
+      const t = $$(b, '.t').find(e => txt(e) === 'SMS' && parseFloat(e.style.fontSize || getComputedStyle(e).fontSize) >= 24);
+      if (!t) return;
+      const icon = t.previousElementSibling; if (icon) icon.remove();
+      t.textContent = 'Yeni Bildirim Oluştur'; t.style.width = 'auto'; t.style.whiteSpace = 'nowrap';
+    });
+  }
   function wizard(step) {
     if (step > 1 && !(S.mode === 'sabit' || S.sel)) step = 1;
     const P = WIZ[S.mode];
@@ -1164,7 +1173,7 @@ textarea.dt-in{height:auto;min-height:150px;padding:14px 16px;line-height:24px;w
     const need = new Set([R.stepDone, R.stepDone4, R.stepWait, ...R.stepCur, ...Object.values(R.cards).flatMap(o => Object.values(o))]);
     Promise.all([...need].map(load)).then(htmls => {
       const docs = {}; [...need].forEach((id, i) => { const t = document.createElement('template'); t.innerHTML = htmls[i]; docs[id] = t.content; });
-      show(id, s => { rebuildProgress(s, step, docs); wizSetup(s, step); }, 'Yeni Bildirim Oluştur');
+      show(id, s => { wizTitle(s); rebuildProgress(s, step, docs); wizSetup(s, step); }, 'Yeni Bildirim Oluştur');
     });
   }
 
